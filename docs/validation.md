@@ -36,4 +36,6 @@ Chromium checks cover search, adding a map selection, reversing direction, total
 
 The Vite production JavaScript is about 22 kB gzip. The default official manifest, selected-year totals, reporter bilateral history, annual totals, Food Balances and map geometry sum to about 97 kB gzip. The largest bilateral partition is about 145 kB uncompressed. The complete static data directory contains about 43 MB of file payload across 5,228 JSON files. The default browser path requests only the selected partitions.
 
+On Linux headless Chromium 156 using the local production preview, three cold mobile runs rendered the first route in 1.66–1.71 seconds at 390 × 844, with 4× CPU slowdown, 150 ms latency and 1.6 Mb/s download. Four cached flow toggles took 52–90 ms without throttling. These are local preview measurements.
+
 The reviewed lockfile passed `npm audit` with zero findings. The tracked-text scan checks common key patterns and does not replace a repository-history or infrastructure audit. Windows execution and a live GitHub Pages check remain unverified.

@@ -21,7 +21,7 @@ root.innerHTML = `
     <div class="eyebrow"><span></span> GLOBAL AGRICULTURAL TRADE</div>
     <h1 id="main-heading">Explore food trade</h1>
     <p id="main-description">Follow agricultural imports and exports across countries, commodities and years.</p>
-    <div class="intro-actions"><button id="share" type="button">↗ <span>Share view</span></button><button id="reset" type="button">Reset filters</button></div>
+    <div class="intro-actions"><button id="share" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5 9.5 6.5M5 10l-1 1a2 2 0 0 0 3 3l3-3a2 2 0 0 0 0-3m1-2 1-1a2 2 0 0 0-3-3L6 5a2 2 0 0 0 0 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg> <span>Share view</span></button><button id="reset" type="button">Reset filters</button></div>
   </section>
 
   <div id="status" role="status" aria-live="polite">Loading the FAOSTAT snapshot…</div>
@@ -334,7 +334,7 @@ function populate() {
   text('profile-country', label(state.country));
   text('profile-item', `${manifest.items[state.item].label} · ${state.year} · ${manifest.items[state.item].stage} commodity`);
   const figure = get('national-figure');
-  figure.replaceChildren(el('span', `Total ${flowName()} · FAOSTAT TCL`), el('strong', format(chosen, compact)),
+  figure.replaceChildren(el('span', `Total ${flowName()} · FAOSTAT TCL`), el('strong', format(chosen)),
     el('small', `${unit()}${nationalTotal ? ' · ' + sourceFlag('TCL', nationalTotal.flag) : ' · unavailable'}`));
   if (nationalTotal?.note) figure.append(el('small', nationalTotal.note));
   const summary = get('summary');
@@ -593,7 +593,7 @@ function exportData() {
     const reporter = totals ? row.code : state.country;
     rows.push([`FAOSTAT ${domain}`, manifest.sources[domain].release, state.year, state.item,
       manifest.items[state.item].label, flowName(), reporter, label(reporter), totals ? '' : row.code,
-      totals ? '' : label(row.code), manifest.areas[row.code]?.kind ?? 'unmapped', row.value, unit(), row.flag, row.note ?? '']);
+      totals ? '' : label(row.code), manifest.areas[row.code]?.kind ?? 'unmapped', row.value, state.measure === 'v' ? '1000 USD' : 't', row.flag, row.note ?? '']);
   }
   download(`faostat-${state.item}-${state.year}-${state.view}.csv`,
     '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n', 'text/csv;charset=utf-8');

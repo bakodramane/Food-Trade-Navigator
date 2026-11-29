@@ -10,6 +10,8 @@ from pipeline.__main__ import catalogue_entries
 def check(raw, approved_file):
     approved = json.loads(approved_file.read_bytes())
     entries = catalogue_entries(raw / "catalogue.json")
+    if set(entries) != set(approved):
+        raise ValueError("Catalogue sources differ from the reviewed release lock")
     for code, entry in entries.items():
         expected = approved[code]
         with (raw / f"{code}.zip").open("rb") as stream:
