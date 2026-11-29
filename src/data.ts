@@ -1,0 +1,73 @@
+export type Key = 'iv' | 'iq' | 'ev' | 'eq';
+export type Partner = [year: number, key: Key, partner: string, value: number | null, flag: string];
+export type Total = [reporter: string, key: Key, value: number | null, flag: string, note: string];
+export type Area = {label: string; m49: string; iso: string | null; kind: string};
+type Source = {name: string; release: string; url: string; sha256: string};
+export type Manifest = {
+  schema: 1; retrieved: string | null; revision: string; licence: string; terms: string;
+  sources: Record<'TM' | 'TCL', Source>;
+  areas: Record<string, Area>;
+  items: Record<string, {label: string; cpc: string; stage: string}>;
+  years: Record<'TM' | 'TCL', Record<string, number[]>>;
+  flags: Record<'TM' | 'TCL', Record<string, string>>;
+  reporters: Record<string, string[]>;
+  nationalReporters: Record<string, string[]>;
+  fixture?: boolean;
+};
+const cache = new Map<string, unknown>();
+const id = /^\d+$/;
+const key = /^(iv|iq|ev|eq)$/;
+const string = (value: unknown): value is string => typeof value === 'string';
+const numeric = (value: unknown) => value === null || (typeof value === 'number' && Number.isFinite(value));
+
+export async function read<T>(path: string, valid: (value: unknown) => value is T, signal?: AbortSignal): Promise<T> {
+  if (cache.has(path)) return cache.get(path) as T;
+  const response = await fetch(import.meta.env.BASE_URL + path, {signal});
+  if (!response.ok) throw new Error(`Could not load ${path} (HTTP ${response.status})`);
+  const value: unknown = await response.json();
+  if (!valid(value)) throw new Error(`Unexpected format in ${path}`);
+  if (cache.size >= 96) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(path, value);
+  return value;
+}
+
+export function manifestValid(value: unknown): value is Manifest {
+  if (!value || typeof value !== 'object') return false;
+  const m = value as Manifest;
+  if (m.schema !== 1 || !m.areas || !m.items || !m.years?.TM || !m.years?.TCL ||
+      !m.flags?.TM || !m.flags?.TCL || !m.reporters || !m.nationalReporters || !/^https:\/\/www\.fao\.org\//.test(m.terms)) return false;
+  return Object.entries(m.areas).every(([code, area]) =>
+    id.test(code) && area && string(area.label) && string(area.kind) && string(area.m49) &&
+    (area.iso === null || string(area.iso))) &&
+    Object.entries(m.items).every(([code, item]) => id.test(code) && item && string(item.label) && string(item.stage)) &&
+    (['TM', 'TCL'] as const).every(domain =>
+      string(m.sources?.[domain]?.release) &&
+      /^https:\/\/bulks-faostat\.fao\.org\/production\//.test(m.sources[domain].url) &&
+      Object.values(m.years[domain]).every(years => Array.isArray(years) && years.every(Number.isInteger))) &&
+    Object.values(m.reporters).every(areas => Array.isArray(areas) && areas.every(code => Object.hasOwn(m.areas, code)));
+}
+
+export const partnersValid = (value: unknown): value is Partner[] =>
+  Array.isArray(value) && value.every(row => Array.isArray(row) && row.length === 5 &&
+    Number.isInteger(row[0]) && key.test(row[1]) && id.test(row[2]) && numeric(row[3]) && string(row[4]));
+
+export const totalsValid = (value: unknown): value is Total[] =>
+  Array.isArray(value) && value.every(row => Array.isArray(row) && row.length === 5 &&
+    id.test(row[0]) && key.test(row[1]) && numeric(row[2]) && string(row[3]) && string(row[4]));
+
+export function csvCell(value: string | number | null): string {
+  if (value === null) return '';
+  if (typeof value === 'number') return String(value);
+  const protectedText = /^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/.test(value) ? "'" + value : value;
+  return '"' + protectedText.replaceAll('"', '""') + '"';
+}
+
+export function download(filename: string, content: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], {type}));
+  const link = Object.assign(document.createElement('a'), {href: url, download: filename});
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}

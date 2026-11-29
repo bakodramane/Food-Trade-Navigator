@@ -1,0 +1,25 @@
+export function share(value: number | null, total: number | null) {
+  return value === null || total === null || value < 0 || total <= 0 ? null : 100 * value / total;
+}
+
+export function balance(exports: number | null, imports: number | null) {
+  return exports === null || imports === null ? null : exports - imports;
+}
+
+export function growth(current: number | null, previous: number | null) {
+  return current === null || previous === null || previous <= 0 || current < 0
+    ? null : 100 * (current - previous) / previous;
+}
+
+export function concentration(values: (number | null)[], total: number | null, threshold = 90) {
+  const numeric = values.filter((value): value is number => value !== null);
+  const known = numeric.reduce((sum, value) => sum + value, 0);
+  const coverage = numeric.length ? share(known, total) : null;
+  const valid = coverage !== null && coverage >= threshold && coverage <= 100 &&
+    known > 0 && numeric.every(value => value >= 0);
+  return {
+    known, coverage,
+    hhi: valid ? numeric.reduce((sum, value) => sum + (value / known) ** 2, 0) : null,
+    topThree: valid ? share([...numeric].sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0), total) : null,
+  };
+}
