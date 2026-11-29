@@ -1,0 +1,39 @@
+# Validation of the reviewed snapshot
+
+The official FAOSTAT bulk catalogue and the FAO dataset and licence pages were retrieved on 29 November 2026. TM is dated 23 December 2025, TCL 24 July 2026 and FBS 23 November 2026. The exact URLs and archive digests are recorded in [the release lock](../config/approved-sources.json).
+
+The snapshot covers 2010–2024 for 11 trade items. It contains 1,157,284 matrix rows and 148,764 national rows. In the pilot, TM has records for 181 identifiable current-country and territory reporters and TCL for 198. The remaining records and metadata include aggregates and other areas. All observed current-country TCL reporters have map geometry in the reviewed cut. The Food Balances panel covers nine published product groups and 107,521 selected observations.
+
+## Direct archive checks
+
+An independent extraction used ZIP members and named CSV columns, then checked decimal values, units and flags against the published JSON. All 13 selected rows passed. The examples include a small island, landlocked reporter, high-volume trader, imputed quantity and reported zero. This sample checks transformation fidelity within the downloaded FAOSTAT releases. It does not independently validate the original customs declarations. Reproduce with `python -m pipeline.spotcheck --raw raw`.
+
+| Source | Reporter | Partner | Year | Item | Reported measure | Value | Flag |
+| --- | --- | --- | ---: | --- | --- | ---: | --- |
+| TM | Egypt | Russian Federation | 2024 | Wheat | Import, 1,000 USD | 3,057,344 | A |
+| TM | Egypt | Russian Federation | 2024 | Wheat | Import, t | 9,012,082.58 | I |
+| TM | United States | Mexico | 2024 | Wheat | Export, 1,000 USD | 1,050,378 | A |
+| TM | United States | Mexico | 2024 | Wheat | Export, t | 3,796,895.20 | A |
+| TM | Seychelles | Singapore | 2024 | Wheat | Import, 1,000 USD | 56 | A |
+| TM | Seychelles | Singapore | 2024 | Wheat | Import, t | 75.09 | A |
+| TM | Zimbabwe | South Africa | 2024 | Wheat | Import, 1,000 USD | 52,977 | A |
+| TM | Zimbabwe | Mozambique | 2024 | Wheat | Export, t | 30 | A |
+| TM | Cambodia | Republic of Korea | 2024 | Wheat | Export, 1,000 USD | 0 | A |
+| TM | France | Belgium | 2024 | Wheat | Export, t | 2,544,408.95 | A |
+| TCL | Egypt | National | 2024 | Wheat | Import, 1,000 USD | 4,442,761 | A |
+| TCL | Seychelles | National | 2024 | Wheat | Import, 1,000 USD | 86 | A |
+| TCL | United States | National | 2024 | Wheat | Import, 1,000 USD | 784,096 | A |
+
+## Reconciliation
+
+National positives matched identified TM observations in 78,439 country, product, period and measure combinations. Median coverage was 100%. The counts were 61,423 at 90–100%, 2,962 below 90% and 14,054 above 100%. Another 18,687 positive national figures had no identified TM partner observation. Egypt's 2024 wheat import value is equal in both series, while Seychelles' identified sum also matches for wheat in 2024. Countries and quantities with mismatches remain visible, with concentration withheld where the coverage rules fail. Separate source revisions, rounding and unidentified partners can contribute to differences. A row-by-row determination of causes was outside this review.
+
+The [reconciliation evidence](reconciliation.json) includes a sample spanning 2010, 2017 and 2024, three trade commodities and six reporting countries. Reproduce with `python -m pipeline.reconcile`. For FBS, Egypt's 2024 Wheat and products record has 9,437 production, 13,430 imports, 1,749 exports and 18,571 official domestic supply in thousands of tonnes. Apparent supply is 21,118, yielding 63.60% import dependency and 44.69% self-sufficiency. Stock variation is a separate published 2,547.
+
+## Browser and performance evidence
+
+Chromium checks cover search, adding a map selection, reversing direction, totals, quantity, annual values, shareable URL and browser history, CSV, an empty bilateral selection, retry, stale responses, mobile width, keyboard zoom, scenario input and non-WebGL rendering. The mobile page was scanned with axe WCAG 2.0 A/AA and 2.1 AA tags. Wider assistive-technology, Safari and Firefox review remains open.
+
+The Vite production JavaScript is about 22 kB gzip. The default official manifest, selected-year totals, reporter bilateral history, annual totals, Food Balances and map geometry sum to about 97 kB gzip. The largest bilateral partition is about 145 kB uncompressed. The complete static data directory contains about 43 MB of file payload across 5,228 JSON files. The default browser path requests only the selected partitions.
+
+The reviewed lockfile passed `npm audit` with zero findings. The tracked-text scan checks common key patterns and does not replace a repository-history or infrastructure audit. Windows execution and a live GitHub Pages check remain unverified.

@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import {expect, test} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -22,7 +23,9 @@ test('flow direction, partner selection, download and browser navigation', async
   await expect(line).toHaveAttribute('d', imports!);
   const download = page.waitForEvent('download');
   await page.getByRole('button', {name: 'Download CSV'}).click();
-  expect((await download).suggestedFilename()).toBe('faostat-15-2024-flows.csv');
+  const exported = await download;
+  expect(exported.suggestedFilename()).toBe('faostat-15-2024-flows.csv');
+  expect(await readFile(await exported.path(), 'utf8')).toContain('"185","Russian Federation","country",3057344,"1000 USD","A"');
   await page.reload();
   await expect(page.locator('#partner-detail')).toContainText('Russian Federation');
 });
@@ -99,4 +102,23 @@ test('map selection and an empty bilateral filter have a table alternative', asy
   const egypt = page.locator('.country.interactive').filter({hasText: 'Egypt'});
   await egypt.click();
   await expect(page.locator('#profile-country')).toHaveText('Egypt');
+});
+
+test('bilateral SVG points reverse for the same two countries when perspective changes', async ({page}) => {
+  await page.goto('./?country=68&item=15&year=2024&flow=i&measure=v');
+  const link = page.locator('.route').filter({hasText: 'Germany'});
+  await expect(link).toHaveAttribute('marker-end', 'url(#arrow)');
+  const endpoints = () => link.evaluate((path: SVGPathElement) => {
+    const start = path.getPointAtLength(0);
+    const end = path.getPointAtLength(path.getTotalLength());
+    return [[start.x, start.y], [end.x, end.y]];
+  });
+  const incoming = await endpoints();
+  await page.getByRole('button', {name: 'Exports', exact: true}).click();
+  await expect(page.locator('#map-heading')).toHaveText('Trade exports map');
+  const outgoing = await endpoints();
+  expect(incoming[0][0]).toBeCloseTo(outgoing[1][0], 2);
+  expect(incoming[0][1]).toBeCloseTo(outgoing[1][1], 2);
+  expect(incoming[1][0]).toBeCloseTo(outgoing[0][0], 2);
+  expect(incoming[1][1]).toBeCloseTo(outgoing[0][1], 2);
 });

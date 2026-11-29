@@ -1,1 +1,59 @@
-# Food-Trade-Navigator
+# Food Trade Navigator
+
+An independent, open-source explorer for official FAOSTAT agricultural trade. Follow a reporting country's suppliers and destinations, inspect national totals and historical trends, and export the observations behind each view. The pilot covers 11 commodities, 2010–2024, where FAOSTAT published observations. It is intended for analysts, researchers and public exploration.
+
+## Run locally
+
+Use Git, Python 3.12 and Node.js 24. Python uses the standard library. The same commands run in a Linux shell or PowerShell with the corresponding Python executable. Allow roughly 1 GB of working disk space for the official archives and build.
+
+```sh
+npm ci
+python -m pipeline fetch
+python -m pipeline.approval
+python -m pipeline build
+npm run dev
+```
+
+Open `http://127.0.0.1:5173/Food-Trade-Navigator/`. The public bulk endpoint requires no credentials. The approval command compares the downloaded release with the reviewed lock. For local exploration of a newer release, build it directly and inspect its manifest and reconciliation.
+
+The local build accepts a previously downloaded catalogue as `catalogue.json` and official archives named `TM.zip`, `TCL.zip` and optionally `FBS.zip`. Copy the retrieval receipt if available. Otherwise the manifest marks the retrieval date as unrecorded.
+
+```sh
+python -m pipeline build --raw /path/to/local-input
+python -m pipeline validate
+python -m pipeline.reconcile
+npm run build
+npm run preview
+```
+
+The production preview uses port 4173 and the same repository subpath.
+
+## Verify
+
+```sh
+python -m unittest discover -s tests
+python -m pipeline.fixture --output fixture-data
+python -m pipeline validate --output fixture-data
+python -m pipeline.spotcheck --raw raw
+python -m pipeline.secret_check
+npm test
+npm audit --audit-level=high
+npx playwright install chromium
+npm run test:e2e
+```
+
+The isolated fixture exercises synthetic sources for offline ETL checks. The Chromium suite uses the built official snapshot and has release-specific checks. On Linux, `npx playwright install --with-deps chromium` installs system dependencies where needed. If Chromium is already installed, set `CHROMIUM_PATH` to its executable. See [validation](docs/validation.md) for the checked release and test evidence.
+
+## Explore
+
+1. Search for a reporting country and commodity, then choose a year.
+2. Switch between imports and exports, and value or quantity. A selected country's import arrows point towards it.
+3. Use **Totals** for the country choropleth and rankings. The linear or logarithmic legend recalculates for each year, measure and commodity.
+4. Select a partner from the ranking or table. The map shows a limited number of links. The table and CSV include the full filtered source observations.
+5. Read the profile, annual table and coverage before interpreting ranks or concentration. Use **Share view** to copy the filters and **Metadata JSON** to capture provenance.
+
+The pilot provides import dependency and self-sufficiency for selected Food Balances product groups, plus a static supplier-loss scenario for observed imports. Food Balances product definitions differ from some trade commodities and are identified in the panel.
+
+See the [methodology](docs/methodology.md), [data dictionary](docs/data-dictionary.md), [deployment and maintenance guide](docs/deployment.md), [country adaptation guide](docs/country-adaptation.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [status](docs/IMPLEMENTATION_STATUS.md).
+
+The application code is Apache 2.0. See the [third-party notices](NOTICE.md) for data, map and dependency attribution. This independent project has no FAO endorsement.

@@ -1,4 +1,5 @@
 import './style.css';
+import branding from '../config/branding.json';
 import {csvCell, download, foodValid, manifestValid, partnersValid, read, totalsValid} from './data';
 import type {Key, Manifest, Partner, Total} from './data';
 import {balance, concentration, exposure, foodRatios, growth, share} from './metrics';
@@ -7,10 +8,10 @@ import {colours, drawMap, loadWorld, svg} from './map';
 const root = document.querySelector<HTMLDivElement>('#app')!;
 root.innerHTML = `
 <header class="site-header">
-  <a class="brand" href="#explore" aria-label="Food Trade Navigator home">
+  <a class="brand" id="brand-link" href="#explore" aria-label="Food Trade Navigator home">
     <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#246346"/>
       <path d="M9 24c7 1 14-4 17-13-9 0-16 6-17 13Zm3 3c4-6 7-9 11-12" fill="none" stroke="#edf4e7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span>Food Trade <strong>Navigator</strong></span>
+    <strong id="brand-name">Food Trade Navigator</strong>
   </a>
   <nav aria-label="Main navigation"><a class="current" href="#explore">Explore</a><a href="#methodology">Methodology</a></nav>
   <span class="source-tag"><i></i> FAOSTAT data</span>
@@ -18,8 +19,8 @@ root.innerHTML = `
 <main id="explore">
   <section class="intro">
     <div class="eyebrow"><span></span> GLOBAL AGRICULTURAL TRADE</div>
-    <h1>Explore food trade</h1>
-    <p>Follow agricultural imports and exports across countries, commodities and years.</p>
+    <h1 id="main-heading">Explore food trade</h1>
+    <p id="main-description">Follow agricultural imports and exports across countries, commodities and years.</p>
     <div class="intro-actions"><button id="share" type="button">↗ <span>Share view</span></button><button id="reset" type="button">Reset filters</button></div>
   </section>
 
@@ -81,7 +82,7 @@ root.innerHTML = `
       </section>
       <section class="card analytics" id="scenario" hidden aria-labelledby="scenario-heading">
         <h2 id="scenario-heading">Supplier exposure</h2><p>Estimate the direct loss from a hypothetical cut in imports from one supplier.</p>
-        <div class="scenario-inputs"><label>Supplier<select id="scenario-partner"></select></label><label>Reduction <output id="scenario-percent">25%</output><input id="scenario-reduction" type="range" min="0" max="100" value="25"></label></div>
+        <div class="scenario-inputs"><label>Supplier<select id="scenario-partner"></select></label><label for="scenario-reduction">Reduction <span id="scenario-percent">25%</span><input id="scenario-reduction" type="range" min="0" max="100" value="25"></label></div>
         <div id="scenario-result" aria-live="polite"></div>
         <p>Static scenario. It holds all other flows constant and excludes substitution, stocks and price effects.</p>
       </section>
@@ -106,7 +107,7 @@ root.innerHTML = `
     <p><a href="https://www.fao.org/faostat/en/#data/TM">FAOSTAT Detailed Trade Matrix</a> · <a href="https://www.fao.org/faostat/en/#data/TCL">FAOSTAT Crops and livestock products</a> · <a href="https://www.fao.org/contact-us/terms/db-terms-of-use/en/">FAO database terms</a></p>
   </section>
 </main>
-<footer class="site-footer"><span>Food Trade Navigator</span><a href="https://github.com/bakodramane/Food-Trade-Navigator">Project repository ↗</a></footer>`;
+<footer class="site-footer"><span id="footer-name">Food Trade Navigator</span><a href="https://github.com/bakodramane/Food-Trade-Navigator">Project repository ↗</a></footer>`;
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const country = get<HTMLInputElement>('country');
@@ -119,6 +120,12 @@ const compact = new Intl.NumberFormat('en-GB', {notation: 'compact', maximumFrac
 const format = (value: number | null | undefined, formatter = number) => value == null ? '—' : formatter.format(value);
 const pct = (value: number | null) => value === null ? '—' : `${format(value)}%`;
 const text = (id: string, value: string) => { get(id).textContent = value; };
+document.title = branding.siteName;
+get('brand-link').setAttribute('aria-label', branding.siteName + ' home');
+text('brand-name', branding.siteName);
+text('footer-name', branding.siteName);
+text('main-heading', branding.heading);
+text('main-description', branding.description);
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, value?: string, className?: string) => {
   const node = document.createElement(tag);
   if (value !== undefined) node.textContent = value;

@@ -1,0 +1,20 @@
+{
+  "TM": {
+    "name": "Trade: Detailed trade matrix",
+    "release": "2025-12-23T00:00:00",
+    "url": "https://bulks-faostat.fao.org/production/Trade_DetailedTradeMatrix_E_All_Data_(Normalized).zip",
+    "sha256": "75b7ff8de04e7ae01f4b68150353cc0961fcbd5b0497c5f81338844345e348ec"
+  },
+  "TCL": {
+    "name": "Trade: Crops and livestock products",
+    "release": "2026-07-24T00:00:00",
+    "url": "https://bulks-faostat.fao.org/production/Trade_CropsLivestock_E_All_Data_(Normalized).zip",
+    "sha256": "effb07f6ee6c1f086e2dd4c11742d2ba9495552fb11c11ea64aa7edbd7a32380"
+  },
+  "FBS": {
+    "name": "Food Balances: Food Balances (2010-)",
+    "release": "2026-11-23T00:00:00",
+    "url": "https://bulks-faostat.fao.org/production/FoodBalanceSheets_E_All_Data_(Normalized).zip",
+    "sha256": "0543004bacfcb0edef6637febb836a082828bf5016f86e3da735ff2734d2751a"
+  }
+}
