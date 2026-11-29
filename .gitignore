@@ -6,3 +6,6 @@ public/data/
 __pycache__/
 playwright-report/
 test-results/
+.ftn-stage-*/
+.*-build-lock/
+fixture-data/

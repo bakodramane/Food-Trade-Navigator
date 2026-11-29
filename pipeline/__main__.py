@@ -10,12 +10,15 @@ from pathlib import Path
 import re
 import shutil
 import tempfile
-from urllib.request import urlopen
+from time import sleep
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, build_opener
 from zipfile import ZipFile
 
 CATALOGUE = "https://bulks-faostat.fao.org/production/datasets_E.json"
 TERMS = "https://www.fao.org/contact-us/terms/db-terms-of-use/en/"
 DOMAINS = ("TM", "TCL")
+BULK_DOMAINS = (*DOMAINS, "FBS")
 ITEMS = {
     "15": "primary", "56": "primary", "27": "primary", "31": "processed",
     "236": "primary", "162": "processed", "257": "processed", "661": "primary",
@@ -40,19 +43,42 @@ def write_json(path, obj):
 def catalogue_entries(path):
     datasets = json.loads(path.read_bytes())["Datasets"]["Dataset"]
     entries = {row["DatasetCode"]: row for row in datasets}
-    return {code: entries[code] for code in DOMAINS}
+    return {code: entries[code] for code in BULK_DOMAINS if code in entries}
+
+
+class BulkRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, request, fp, code, msg, headers, newurl):
+        if not newurl.startswith("https://bulks-faostat.fao.org/production/"):
+            raise ValueError("Unexpected redirect outside FAOSTAT")
+        return super().redirect_request(request, fp, code, msg, headers, newurl)
 
 
 def download(url, path):
-    prefix = "https://bulks-faostat.fao.org/production/"
-    if not url.startswith(prefix):
+    if not url.startswith("https://bulks-faostat.fao.org/production/"):
         raise ValueError(f"Archive outside official bulk directory: {url}")
-    temporary = path.with_suffix(".part")
-    with urlopen(url, timeout=90) as response, temporary.open("wb") as output:
-        if not response.geturl().startswith(prefix):
-            raise ValueError("Unexpected redirect outside FAOSTAT")
-        shutil.copyfileobj(response, output)
-    temporary.replace(path)
+    opener = build_opener(BulkRedirectHandler())
+    for attempt in range(3):
+        delay = 2 ** attempt
+        try:
+            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
+                temporary = Path(output.name)
+            try:
+                with opener.open(url, timeout=90) as response, temporary.open("wb") as output:
+                    shutil.copyfileobj(response, output)
+                temporary.replace(path)
+                return
+            finally:
+                temporary.unlink(missing_ok=True)
+        except HTTPError as error:
+            if error.code not in {429, 500, 502, 503, 504} or attempt == 2:
+                raise
+            retry_after = error.headers.get("Retry-After", "")
+            if retry_after.isdigit():
+                delay = min(120, int(retry_after))
+        except (URLError, TimeoutError, ConnectionError):
+            if attempt == 2:
+                raise
+        sleep(delay)
 
 
 def fetch(raw, previous=None):
@@ -62,7 +88,7 @@ def fetch(raw, previous=None):
     entries = catalogue_entries(catalogue)
     if previous and previous.exists():
         sources = json.loads(previous.read_bytes())["sources"]
-        if all(entries[code]["DateUpdate"] == sources[code]["release"] for code in DOMAINS):
+        if all(entry["DateUpdate"] == sources.get(code, {}).get("release") for code, entry in entries.items()):
             print("No new catalogue release")
             return
     for code, entry in entries.items():
@@ -174,11 +200,21 @@ def read_domain(path, domain, output):
 
 
 def build(raw, output, revision):
+    output.parent.mkdir(parents=True, exist_ok=True)
+    lock = output.with_name(f".{output.name}-build-lock")
+    lock.mkdir()
+    try:
+        build_locked(raw, output, revision)
+    finally:
+        lock.rmdir()
+
+
+def build_locked(raw, output, revision):
     entries = catalogue_entries(raw / "catalogue.json")
     receipt = raw / "retrieval.json"
     retrieved = json.loads(receipt.read_bytes())["retrieved"] if receipt.exists() else None
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=output.parent) as temp:
+    staging_parent = output.parent.parent if output.parent.name == "public" else output.parent
+    with tempfile.TemporaryDirectory(dir=staging_parent, prefix=".ftn-stage-") as temp:
         staging = Path(temp) / "snapshot"
         sources, domains = {}, {}
         for code in DOMAINS:
@@ -206,6 +242,15 @@ def build(raw, output, revision):
                     "years": {"TM": bilateral[3], "TCL": national[3]}, "reporters": reporters,
                     "nationalReporters": national_reporters,
                     "anomalies": {code: domains[code][4] for code in DOMAINS}}
+        balances = raw / "FBS.zip"
+        if balances.exists():
+            from pipeline.food_balances import build_food_balances
+            with balances.open("rb") as stream:
+                checksum = file_digest(stream, "sha256").hexdigest()
+            entry = entries["FBS"]
+            sources["FBS"] = {"name": entry["DatasetName"], "release": entry["DateUpdate"],
+                              "url": entry["FileLocation"], "sha256": checksum}
+            manifest["foodBalances"] = build_food_balances(balances, staging, areas)
         write_json(staging / "manifest.json", manifest)
         from pipeline.validate import validate
         validate(staging)
@@ -214,7 +259,7 @@ def build(raw, output, revision):
             output.rename(backup)
         try:
             staging.rename(output)
-        except OSError:
+        except BaseException:
             if backup.exists():
                 backup.rename(output)
             raise

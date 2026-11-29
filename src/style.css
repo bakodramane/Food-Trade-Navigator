@@ -159,3 +159,13 @@ tr:nth-child(even) td { background: #fafbf8; }
   .table-header { align-items: flex-start; flex-wrap: wrap; }
   .segments button { padding-inline: 6px; }
 }
+
+#extensions:has(> [hidden] + [hidden]) { display: none; }
+#extensions:has(> [hidden]) { grid-template-columns: 1fr; }
+#food-data p, #portfolio-caption { margin-block: 8px; color: var(--muted); font-size: .8rem; }
+.food-metrics, #scenario-result { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 12px 0; }
+.food-metrics .metric, #scenario-result .metric { padding: 9px; background: #f3f6f0; border-radius: 7px; }
+.scenario-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 10px; }
+.scenario-inputs label { display: grid; gap: 4px; font-size: .78rem; color: var(--muted); }
+.scenario-inputs select { width: 100%; border: 1px solid var(--line); padding: 5px; border-radius: 6px; background: white; color: var(--forest); }
+.scenario-inputs input { accent-color: #307753; width: 100%; }

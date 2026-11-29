@@ -25,6 +25,7 @@ type MapOptions = {
   world: World; areas: Record<string, Area>; reporter: string; partner: string;
   flows: {code: string; value: number}[]; national: Map<string, number>; totals: boolean;
   importing: boolean; scale: string; zoom: number; pan: [number, number];
+  describe: (code: string, mode: "national" | "bilateral") => string;
   onSelect: (code: string) => void; onPartner: (code: string) => void;
 };
 const shades = ['#d8eada', '#b4d7b9', '#7db88c', '#479a69', '#236b4b'];
@@ -54,7 +55,7 @@ export function drawMap(root: SVGSVGElement, settings: MapOptions) {
     const country = svg('path', {d: path(feature) ?? '', class: code === reporter ? 'country selected' : 'country',
       fill: totals ? shade : code === reporter ? '#28704f' : '#dce5d9'});
     const title = svg('title');
-    title.textContent = code ? areas[code].label : feature.properties.label;
+    title.textContent = code ? settings.describe(code, "national") : feature.properties.label;
     country.append(title);
     if (code) {
       country.classList.add('interactive');
@@ -78,7 +79,7 @@ export function drawMap(root: SVGSVGElement, settings: MapOptions) {
       'marker-end': 'url(#arrow)', 'stroke-width': 0.9 + 3.4 * Math.sqrt(flow.value / max),
       stroke: flow.code === partner ? '#a94d22' : '#36825f'});
     const title = svg('title');
-    title.textContent = areas[flow.code].label;
+    title.textContent = settings.describe(flow.code, "bilateral");
     route.append(title);
     route.addEventListener('click', () => settings.onPartner(flow.code));
     layer.append(route);

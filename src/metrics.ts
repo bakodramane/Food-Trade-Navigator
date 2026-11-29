@@ -14,7 +14,9 @@ export function growth(current: number | null, previous: number | null) {
 export function concentration(values: (number | null)[], total: number | null, threshold = 90) {
   const numeric = values.filter((value): value is number => value !== null);
   const known = numeric.reduce((sum, value) => sum + value, 0);
-  const coverage = numeric.length ? share(known, total) : null;
+  const ratio = numeric.length ? share(known, total) : null;
+  // Remove floating-point roundoff at exact equality without hiding source discrepancies.
+  const coverage = ratio !== null && Math.abs(ratio - 100) < 1e-9 ? 100 : ratio;
   const valid = coverage !== null && coverage >= threshold && coverage <= 100 &&
     known > 0 && numeric.every(value => value >= 0);
   return {
@@ -22,4 +24,16 @@ export function concentration(values: (number | null)[], total: number | null, t
     hhi: valid ? numeric.reduce((sum, value) => sum + (value / known) ** 2, 0) : null,
     topThree: valid ? share([...numeric].sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0), total) : null,
   };
+}
+
+export function foodRatios(production: number | null, imports: number | null, exports: number | null) {
+  const supply = production === null || imports === null || exports === null ? null : production + imports - exports;
+  const valid = supply !== null && supply > 0 && [production, imports, exports].every(value => value !== null && value >= 0);
+  return {supply, dependency: valid ? share(imports, supply) : null, selfSufficiency: valid ? share(production, supply) : null};
+}
+
+export function exposure(imports: number | null, reduction: number, total: number | null) {
+  const amount = imports === null || imports < 0 || !Number.isFinite(reduction) || reduction < 0 || reduction > 100
+    ? null : imports * reduction / 100;
+  return {amount, share: share(amount, total)};
 }

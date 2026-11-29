@@ -1,7 +1,7 @@
 import './style.css';
-import {csvCell, download, manifestValid, partnersValid, read, totalsValid} from './data';
+import {csvCell, download, foodValid, manifestValid, partnersValid, read, totalsValid} from './data';
 import type {Key, Manifest, Partner, Total} from './data';
-import {balance, concentration, growth, share} from './metrics';
+import {balance, concentration, exposure, foodRatios, growth, share} from './metrics';
 import {colours, drawMap, loadWorld, svg} from './map';
 
 const root = document.querySelector<HTMLDivElement>('#app')!;
@@ -75,10 +75,25 @@ root.innerHTML = `
       <section class="card analytics" aria-labelledby="coverage-heading"><h2 id="coverage-heading">Coverage and concentration</h2><p>How bilateral observations compare with the national series.</p><div id="coverage"></div></section>
     </div>
 
+    <div class="bottom-grid" id="extensions">
+      <section class="card analytics" id="food-panel" hidden aria-labelledby="food-heading">
+        <h2 id="food-heading">Import dependency and self-sufficiency</h2><p id="food-caption"></p><div id="food-data"></div>
+      </section>
+      <section class="card analytics" id="scenario" hidden aria-labelledby="scenario-heading">
+        <h2 id="scenario-heading">Supplier exposure</h2><p>Estimate the direct loss from a hypothetical cut in imports from one supplier.</p>
+        <div class="scenario-inputs"><label>Supplier<select id="scenario-partner"></select></label><label>Reduction <output id="scenario-percent">25%</output><input id="scenario-reduction" type="range" min="0" max="100" value="25"></label></div>
+        <div id="scenario-result" aria-live="polite"></div>
+        <p>Static scenario. It holds all other flows constant and excludes substitution, stocks and price effects.</p>
+      </section>
+    </div>
+
     <section id="observations" class="card observations" aria-labelledby="table-heading">
       <div class="table-header"><div><h2 id="table-heading">Trade observations</h2><p id="table-caption"></p></div><div class="download-actions"><button type="button" id="csv">Download CSV</button><button type="button" id="metadata">Metadata JSON</button></div></div>
       <div id="table"></div>
     </section>
+    <details id="portfolio" class="card analytics observations">
+      <summary>Pilot commodity portfolio</summary><p id="portfolio-caption"></p><div id="portfolio-data"></div>
+    </details>
   </div>
 
   <section id="methodology" class="methodology" aria-labelledby="methodology-heading">
@@ -233,6 +248,11 @@ function updateMap() {
   const rendered = flows.filter(row => row.code !== state.country && mapped(row.code) && mapped(state.country));
   drawMap(map, {world, areas: manifest.areas, reporter: state.country, partner: state.partner,
     flows: rendered, national: mapNational, totals, importing: state.flow === 'i', scale: state.scale, zoom, pan,
+    describe: (code, mode) => {
+      const row = (mode === 'bilateral' ? bilateral : national).find(candidate => candidate.code === code);
+      const source = mode === 'bilateral' ? 'TM' : 'TCL';
+      return `${label(code)} · ${state.year} · ${row?.value == null ? 'Unavailable' : `${format(row.value)} ${unit()}`} · FAOSTAT ${source}${row ? ' · ' + sourceFlag(source, row.flag) : ''}`;
+    },
     onSelect: code => change({country: code, partner: ''}), onPartner: code => change({partner: code})});
   const legend = get('legend');
   if (totals) {
@@ -336,6 +356,7 @@ function populate() {
   });
   if (!ranking.length) leaders.append(el('li', 'No numeric country observations for these filters.', 'empty'));
   const selected = bilateral.find(row => row.code === state.partner);
+  renderScenario(identified, chosen);
   text('partner-detail', !totals && selected ?
     `${label(selected.code)} · ${format(selected.value)} ${unit()} · ${pct(share(selected.value, chosen))} of TCL · ${sourceFlag('TM', selected.flag)}` : '');
 
@@ -366,6 +387,86 @@ function populate() {
     }), 'Trade observations'));
   get<HTMLButtonElement>('csv').disabled = !data.length;
   updateMap();
+}
+
+function renderScenario(identified: Datum[], total: number | null) {
+  const candidates = identified.filter(row => row.value !== null && row.value > 0);
+  const panel = get('scenario');
+  panel.hidden = state.view !== 'flows' || state.flow !== 'i' || !candidates.length;
+  if (panel.hidden) return;
+  const selected = get<HTMLSelectElement>('scenario-partner');
+  const previous = selected.value;
+  options(selected, candidates.map(row => [row.code, label(row.code)]));
+  if (candidates.some(row => row.code === state.partner)) selected.value = state.partner;
+  else if (candidates.some(row => row.code === previous)) selected.value = previous;
+  const slider = get<HTMLInputElement>('scenario-reduction');
+  const update = () => {
+    const row = candidates.find(row => row.code === selected.value);
+    const result = exposure(row?.value ?? null, Number(slider.value), total);
+    text('scenario-percent', slider.value + '%');
+    const box = get('scenario-result');
+    box.replaceChildren();
+    metric(box, 'Direct import loss', format(result.amount) + ' ' + unit(), row ? sourceFlag('TM', row.flag) : undefined);
+    metric(box, 'Share of national imports', pct(result.share), 'FAOSTAT TCL denominator');
+  };
+  selected.onchange = slider.oninput = update;
+  update();
+}
+
+async function renderFoodBalances(snapshot: State, signal: AbortSignal) {
+  const food = manifest.foodBalances;
+  const product = food?.products[snapshot.item];
+  const panel = get('food-panel');
+  panel.hidden = !food || !product;
+  if (!food || !product) return;
+  text('food-caption', `${product.label} · ${snapshot.year} · ${food.unit} · FAOSTAT FBS (${manifest.sources.FBS?.release.slice(0, 10)})`);
+  const body = get('food-data');
+  body.replaceChildren(el('p', 'Loading food balance quantities…'));
+  const all = food.years[product.code]?.includes(snapshot.year) ?
+    await read(`data/food-balances/${product.code}/${snapshot.year}.json`, foodValid, signal) : {};
+  if (signal.aborted || snapshot !== state) return;
+  const row = all[snapshot.country];
+  body.replaceChildren();
+  if (!row) {
+    body.append(el('p', 'No Food Balances observation for this country and year.'));
+    return;
+  }
+  const {supply, dependency, selfSufficiency} = foodRatios(row.P?.[0] ?? null, row.M?.[0] ?? null, row.X?.[0] ?? null);
+  const figures = el('div', undefined, 'food-metrics');
+  metric(figures, 'Import dependency', pct(dependency));
+  metric(figures, 'Self-sufficiency', pct(selfSufficiency));
+  body.append(figures);
+  if ((dependency ?? 0) > 100 || (selfSufficiency ?? 0) > 100) body.append(el('p', 'A ratio above 100% can occur when exports reduce apparent supply.'));
+  const details = el('details');
+  details.append(el('summary', 'Quantities, flags and denominator'));
+  const fields = [['P', 'Production'], ['M', 'Imports'], ['X', 'Exports'], ['S', 'Domestic supply'], ['V', 'Stock variation']] as const;
+  const amounts = fields.map(([key, name]) => [name, format(row[key]?.[0]), food.flags[row[key]?.[1] ?? ''] ?? '—']);
+  amounts.push(['Apparent supply (P + M − X)', format(supply), 'Calculated']);
+  details.append(makeTable(['Food Balances element', food.unit, 'Source flag'], amounts, 'Food balance quantities'),
+    el('p', 'Both ratios divide by apparent supply when it is positive and all three inputs are nonnegative. Stock movements can make apparent supply differ from FAOSTAT domestic supply. Food-balance product groups can include processed equivalents. These ratios measure supply composition.'));
+  body.append(details);
+}
+
+async function renderPortfolio(snapshot: State, signal: AbortSignal) {
+  const portfolio = get<HTMLDetailsElement>('portfolio');
+  if (!portfolio.open) return;
+  const measure = `${snapshot.flow}${snapshot.measure}`;
+  const body = get('portfolio-data');
+  text('portfolio-caption', `${label(snapshot.country)} · ${snapshot.year} · ${flowName()} · ${unit()} · FAOSTAT TCL`);
+  body.replaceChildren(el('p', 'Loading commodity totals…'));
+  const items = await Promise.all(Object.entries(manifest.items).map(async ([code, item]) => {
+    const totals = await getTotals(code, snapshot.year, signal);
+    const row = totals.find(row => row[0] === snapshot.country && row[1] === measure);
+    return {code, item: item.label, value: row?.[2] ?? null, flag: row?.[3] ?? ''};
+  }));
+  if (signal.aborted || snapshot !== state) return;
+  items.sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity) || a.item.localeCompare(b.item));
+  body.replaceChildren(makeTable(['Commodity', unit(), 'FAOSTAT flag'], items.map(item => {
+    const button = el('button', item.item, 'text-button');
+    button.type = 'button';
+    button.addEventListener('click', () => change({item: item.code, partner: ''}));
+    return [button, format(item.value), sourceFlag('TCL', item.flag)];
+  }), 'Pilot commodity portfolio'));
 }
 
 async function getTotals(item: string, period: number, signal: AbortSignal) {
@@ -457,6 +558,12 @@ async function render() {
       `${manifest.items[state.item].label} · ${state.year} · ${label(state.country)}`);
     get('explorer').classList.remove('loading');
     get('explorer').removeAttribute('aria-busy');
+    void renderFoodBalances(snapshot, signal).catch(() => {
+      if (!signal.aborted) text('food-data', 'Food Balances could not be loaded.');
+    });
+    void renderPortfolio(snapshot, signal).catch(() => {
+      if (!signal.aborted) text('portfolio-data', 'Commodity totals could not be loaded.');
+    });
     void renderTrend(snapshot, signal).catch(() => {
       if (!signal.aborted) get('trend').replaceChildren(el('p', 'Annual totals could not be loaded.'));
     });
@@ -495,6 +602,14 @@ function wireUp() {
     document.querySelectorAll<HTMLButtonElement>(`[data-${key}]`).forEach(button =>
       button.addEventListener('click', () => change({[key]: button.dataset[key]})));
   }
+  get('portfolio').addEventListener('toggle', () => {
+    if (active && loaded === state) {
+      const signal = active.signal;
+      void renderPortfolio(state, signal).catch(() => {
+        if (!signal.aborted) text('portfolio-data', 'Commodity totals could not be loaded.');
+      });
+    }
+  });
   limit.addEventListener('change', () => { if (loaded === state) populate(); });
   get('reset').addEventListener('click', () => {
     zoom = 1;

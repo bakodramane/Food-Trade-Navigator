@@ -1,6 +1,7 @@
 """Snapshot referential integrity and coverage checks."""
 from collections import Counter
 import json
+import math
 
 
 def validate(root):
@@ -21,6 +22,29 @@ def validate(root):
                 if area not in manifest["areas"] or row[1] not in {"iv", "ev", "iq", "eq"}:
                     raise ValueError(f"Broken partition reference: {path}")
                 checks[kind] += 1
+    for path in sorted(root.glob("history/*/*.json")):
+        item, reporter = path.parent.name, path.stem
+        if reporter not in manifest["nationalReporters"].get(item, []):
+            raise ValueError(f"Unknown history reporter: {path}")
+        rows = json.loads(path.read_bytes())
+        keys = [(year, key) for year, key, _, _, _ in rows]
+        if keys != sorted(set(keys)) or any(row[2] != reporter for row in rows):
+            raise ValueError(f"Invalid history rows in {path}")
+    if "foodBalances" in manifest:
+        food = manifest["foodBalances"]
+        for item, years in food["years"].items():
+            for year in years:
+                path = root / "food-balances" / item / f"{year}.json"
+                for area, fields in json.loads(path.read_bytes()).items():
+                    if manifest["areas"].get(area, {}).get("kind") != "country":
+                        raise ValueError(f"Unknown Food Balances area: {path}")
+                    for key, (value, flag) in fields.items():
+                        if key not in {"P", "M", "X", "S", "V"} or (flag and flag not in food["flags"]) or (
+                                value is not None and not math.isfinite(value)):
+                            raise ValueError(f"Invalid Food Balances observation: {path}")
+                        checks["FBS"] += 1
+        if not checks["FBS"]:
+            raise ValueError("Empty Food Balances source")
     if any(not checks[code] for code in ("TM", "TCL")):
         raise ValueError("Empty source")
     print("Validated observations:", dict(checks))
