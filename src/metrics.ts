@@ -37,3 +37,16 @@ export function exposure(imports: number | null, reduction: number, total: numbe
     ? null : imports * reduction / 100;
   return {amount, share: share(amount, total)};
 }
+
+export function unitValue(valueThousands: number | null, tonnes: number | null) {
+  return valueThousands === null || tonnes === null || valueThousands < 0 || tonnes <= 0
+    ? null : 1_000 * valueThousands / tonnes;
+}
+
+export function mirrorDiscrepancy(exports: number | null, imports: number | null) {
+  if (exports === null || imports === null) return {absolute: null, relative: null};
+  const absolute = Math.abs(exports - imports);
+  const relative = exports >= 0 && imports >= 0 && exports + imports > 0
+    ? 200 * (exports - imports) / (exports + imports) : null;
+  return {absolute, relative};
+}

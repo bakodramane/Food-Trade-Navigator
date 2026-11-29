@@ -7,14 +7,14 @@ Branch `feat/food-trade-navigator-mvp` starts from `9a746945360354269ec8c44806de
 | Audit | Official catalogue, licences, units and schema checked. Apache 2.0 code licence preserved. |
 | Data foundation | Reproducible official bulk ingestion, size-limited ZIP streaming, schema and duplicate checks, source lock, flags and reconciliation. Real 2010–2024 pilot snapshot built. |
 | P0 explorer | Directed flow map, national choropleth, keyboard table and search, ranking, national profile and trends, pilot portfolio, coverage, filters, share links, metadata and safe CSV. |
-| P1 | Import dependency and self-sufficiency from compatible FBS groups, and static supplier exposure. |
+| P1 | Food Balances ratios, supplier exposure and observed alternatives, regional shares, country comparisons, year playback and change maps, diversification in annual tables, matched unit values, mirror diagnostics and country brief export. |
 | Release | Tests, evidence, review-only refresh, gated Pages workflow and deployment guide. Public release requires review and GitHub owner enablement. |
 
 ## Limitations and remaining work
 
 - The 11-item pilot covers selected crop, meat and dairy lines. The full leaf catalogue has yet to be classified and validated. The app covers annual observations and reports local gaps. It does not include fisheries or forestry.
 - TM, TCL and Food Balances releases can differ in vintage and commodity scope. No local mirror imputation is used. The 90% concentration threshold is an interpretation guardrail. The latest joint year is selected by source availability. Per-country gaps remain visible.
-- P1 backlog includes regional trade and intra-regional shares, synchronised country comparison, animation, change maps, diversification trends, unit values, mirror discrepancy, supplier alternatives, downloaded country briefs, French and a full national adapter. Food Balances and main trade views use independently defined products. The scenario does not estimate exposure relative to food-balance supply across those mixed definitions.
+- P1 backlog includes a French translation and a full national adapter. Food Balances and main trade views use independently defined products. The scenario does not estimate exposure relative to food-balance supply across those mixed definitions.
 - P2 includes UN Comtrade and monthly HS detail, additional languages and advanced network or customs adapters. No FAOSTAT authenticated API contract was verified. The anonymous official bulk adapter meets the release path.
 - The current boundary treatment and FAO third-party terms need institutional review before publication. No hosted availability or institutional endorsement has been verified. See [deployment steps](deployment.md).
 - [Validation evidence](validation.md) describes tests and skips. The absence of map-only information allows a table workflow on devices without WebGL. Formal WCAG conformance and institutional deployment are pending.

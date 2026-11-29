@@ -30,6 +30,20 @@ def validate(root):
         keys = [(year, key) for year, key, _, _, _ in rows]
         if keys != sorted(set(keys)) or any(row[2] != reporter for row in rows):
             raise ValueError(f"Invalid history rows in {path}")
+    if "regions" in manifest:
+        regions = manifest["regions"]
+        for item, years in regions["years"].items():
+            for year in years:
+                path = root / "regions" / item / f"{year}.json"
+                group = json.loads(path.read_bytes())
+                keys = [tuple(row[:3]) for row in group["flows"]]
+                if keys != sorted(set(keys)):
+                    raise ValueError(f"Duplicate or unordered regional flows: {path}")
+                if any(reporter not in regions["names"] or partner not in regions["names"] or not math.isfinite(value)
+                       for _, reporter, partner, value in group["flows"]):
+                    raise ValueError(f"Unknown regional mapping or value: {path}")
+                if any(region not in regions["names"] or count < 0 for _, region, _, count in group["summaries"]):
+                    raise ValueError(f"Invalid regional summary: {path}")
     if "foodBalances" in manifest:
         food = manifest["foodBalances"]
         for item, years in food["years"].items():

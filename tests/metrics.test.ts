@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {balance, concentration, exposure, foodRatios, growth, share} from '../src/metrics.ts';
+import {balance, concentration, exposure, foodRatios, growth, mirrorDiscrepancy, share, unitValue} from '../src/metrics.ts';
 import {csvCell, manifestValid, partnersValid, totalsValid} from '../src/data.ts';
 
 test('shares preserve zero and reject missing, negative and zero denominators', () => {
@@ -60,4 +60,19 @@ test('supplier loss is measured against the selected positive national total', (
   assert.deepEqual(exposure(60, 0, null), {amount: 0, share: null});
   assert.equal(exposure(60, 101, 100).amount, null);
   assert.equal(exposure(null, 25, 100).amount, null);
+});
+
+test('matched unit values require a positive quantity and a nonnegative value', () => {
+  assert.equal(unitValue(50, 2.5), 20_000);
+  assert.equal(unitValue(0, 2.5), 0);
+  assert.equal(unitValue(50, 0), null);
+  assert.equal(unitValue(-1, 3), null);
+  assert.equal(unitValue(null, 3), null);
+});
+
+test('mirror discrepancy preserves missingness and identifies the direction of the gap', () => {
+  assert.deepEqual(mirrorDiscrepancy(150, 50), {absolute: 100, relative: 100});
+  assert.deepEqual(mirrorDiscrepancy(50, 150), {absolute: 100, relative: -100});
+  assert.deepEqual(mirrorDiscrepancy(0, 0), {absolute: 0, relative: null});
+  assert.deepEqual(mirrorDiscrepancy(null, 150), {absolute: null, relative: null});
 });

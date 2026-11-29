@@ -9,6 +9,7 @@ The ETL streams official CSV archives, verifies exact headers and units, validat
 | `partners/{item}/{reporter}.json` | `[year, key, partner, value, flag]`, unique year × key × partner |
 | `history/{item}/{reporter}.json` | `[year, key, reporter, value, flag]`, verified index for TCL trends |
 | `food-balances/{item}/{year}.json` | Object indexed by area, then by P (production), M (imports), X (exports), S (domestic supply), V (stock variation). Each cell has shape `[value, flag]` |
+| `regions/{item}/{year}.json` | `flows`: `[key, reporterRegion, partnerRegion, summedTM]`. `summaries`: `[key, reporterRegion, summedTCL, reporterCountTM]`. |
 | `world.json` | Trimmed Natural Earth GeoJSON, with map feature identifier and representative point |
 
 The trade keys are `iv`, `iq`, `ev` and `eq`, for import value, import quantity, export value and export quantity. The corresponding source element codes are 5622, 5610, 5922 and 5910. IDs are strings and leading zeros are preserved. Values are JSON numbers or null. Values use nominal 1,000 USD or tonnes. FBS uses 1,000 tonnes. Original FAOSTAT codes and notes are preserved where the trade source supplies notes. Retrieved raw archives preserve all original fields.

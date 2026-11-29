@@ -50,6 +50,9 @@ class SnapshotTests(unittest.TestCase):
             self.assertEqual(json.loads(first[Path("partners/15/59.json")]),
                              [[2024, "iv", "185", 0, "I"], [2024, "iv", "5000", None, "A"]])
             self.assertEqual(dict(validate(root / "snapshot")), {"TM": 2, "TCL": 1})
+            regional = json.loads(first[Path("regions/15/2024.json")])
+            self.assertEqual(regional["flows"], [["iv", "002", "150", 0]])
+            self.assertEqual(regional["summaries"], [["iv", "002", 20, 1]])
 
     def test_invalid_input_retains_previous_snapshot(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -3,6 +3,10 @@ export type Partner = [year: number, key: Key, partner: string, value: number | 
 export type Total = [reporter: string, key: Key, value: number | null, flag: string, note: string];
 export type Area = {label: string; m49: string; iso: string | null; kind: string};
 type Source = {name: string; release: string; url: string; sha256: string};
+export type RegionPartition = {
+  flows: [Key, string, string, number][];
+  summaries: [Key, string, number | null, number][];
+};
 export type FoodRecord = Partial<Record<'P' | 'M' | 'X' | 'S' | 'V', [number | null, string]>>;
 export type Manifest = {
   schema: 1; retrieved: string | null; revision: string; licence: string; terms: string;
@@ -14,6 +18,7 @@ export type Manifest = {
   years: Record<'TM' | 'TCL', Record<string, number[]>>;
   flags: Record<'TM' | 'TCL', Record<string, string>>;
   reporters: Record<string, string[]>;
+  regions?: {names: Record<string, string>; years: Record<string, number[]>};
   nationalReporters: Record<string, string[]>;
   fixture?: boolean;
 };
@@ -42,6 +47,9 @@ export function manifestValid(value: unknown): value is Manifest {
   const m = value as Manifest;
   if (m.schema !== 1 || !m.areas || !m.items || !m.years?.TM || !m.years?.TCL ||
       !m.flags?.TM || !m.flags?.TCL || !m.reporters || !m.nationalReporters || !m.sources || !/^https:\/\/www\.fao\.org\//.test(m.terms)) return false;
+  if (m.regions && (!m.regions.names || !m.regions.years ||
+      !Object.values(m.regions.names).every(string) ||
+      !Object.values(m.regions.years).every(years => Array.isArray(years) && years.every(Number.isInteger)))) return false;
   if (m.foodBalances && (!m.sources.FBS || !string(m.sources.FBS.release) || m.foodBalances.unit !== '1000 t' ||
       !m.foodBalances.products || !m.foodBalances.years || !m.foodBalances.flags ||
       !Object.values(m.foodBalances.products).every(product => product && id.test(product.code) && string(product.label)) ||
@@ -64,6 +72,15 @@ export const partnersValid = (value: unknown): value is Partner[] =>
 export const totalsValid = (value: unknown): value is Total[] =>
   Array.isArray(value) && value.every(row => Array.isArray(row) && row.length === 5 &&
     id.test(row[0]) && key.test(row[1]) && numeric(row[2]) && string(row[3]) && string(row[4]));
+
+export function regionsValid(value: unknown): value is RegionPartition {
+  if (!value || typeof value !== 'object') return false;
+  const {flows, summaries} = value as RegionPartition;
+  return Array.isArray(flows) && flows.every(row => Array.isArray(row) && row.length === 4 &&
+    key.test(row[0]) && id.test(row[1]) && id.test(row[2]) && row[3] !== null && numeric(row[3])) &&
+    Array.isArray(summaries) && summaries.every(row => Array.isArray(row) && row.length === 4 &&
+      key.test(row[0]) && id.test(row[1]) && numeric(row[2]) && Number.isInteger(row[3]));
+}
 
 export const foodValid = (value: unknown): value is Record<string, FoodRecord> =>
   !!value && typeof value === 'object' && !Array.isArray(value) && Object.entries(value).every(([code, records]) =>

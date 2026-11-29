@@ -52,7 +52,7 @@ The isolated fixture exercises synthetic sources for offline ETL checks. The Chr
 4. Select a partner from the ranking or table. The map shows a limited number of links. The table and CSV include the full filtered source observations.
 5. Read the profile, annual table and coverage before interpreting ranks or concentration. Use **Share view** to copy the filters and **Metadata JSON** to capture provenance.
 
-The pilot provides import dependency and self-sufficiency for selected Food Balances product groups, plus a static supplier-loss scenario for observed imports. Food Balances product definitions differ from some trade commodities and are identified in the panel.
+The pilot provides import dependency and self-sufficiency for selected Food Balances product groups, plus a static supplier-loss scenario for observed imports. Open the regional or comparison panels to compare areas, use **Change** for year-over-year differences, or select a partner to view mirror declarations. Food Balances product definitions differ from some trade commodities and are identified in the panel.
 
 See the [methodology](docs/methodology.md), [data dictionary](docs/data-dictionary.md), [deployment and maintenance guide](docs/deployment.md), [country adaptation guide](docs/country-adaptation.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [status](docs/IMPLEMENTATION_STATUS.md).
 

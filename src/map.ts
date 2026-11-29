@@ -24,15 +24,16 @@ export const loadWorld = () => read('world.json', worldValid);
 type MapOptions = {
   world: World; areas: Record<string, Area>; reporter: string; partner: string;
   flows: {code: string; value: number}[]; national: Map<string, number>; totals: boolean;
-  importing: boolean; scale: string; zoom: number; pan: [number, number];
+  change: boolean; importing: boolean; scale: string; zoom: number; pan: [number, number];
   describe: (code: string, mode: "national" | "bilateral") => string;
   onSelect: (code: string) => void; onPartner: (code: string) => void;
 };
 const shades = ['#d8eada', '#b4d7b9', '#7db88c', '#479a69', '#236b4b'];
 export const colours = shades;
+export const diverging = ['#a7492c', '#d68667', '#edf1eb', '#78af91', '#26714f'];
 
 export function drawMap(root: SVGSVGElement, settings: MapOptions) {
-  const {world, areas, reporter, partner, flows, national, totals, importing, scale} = settings;
+  const {world, areas, reporter, partner, flows, national, totals, change, importing, scale} = settings;
   const byIso = new Map(Object.entries(areas).filter(([, area]) => area.iso && area.kind === 'country')
     .map(([code, area]) => [area.iso, code]));
   const points = new Map(world.features.map(({properties}) => [properties.id, properties.point]));
@@ -44,14 +45,16 @@ export function drawMap(root: SVGSVGElement, settings: MapOptions) {
   const layer = svg('g', {transform: `translate(${450 + settings.pan[0]} ${230 + settings.pan[1]}) scale(${settings.zoom}) translate(-450 -230)`});
   root.replaceChildren(defs, layer);
   layer.append(svg('path', {d: path(geoGraticule10()) ?? '', class: 'graticule'}));
-  const highest = Math.max(0, ...national.values());
+  const highest = Math.max(0, ...[...national.values()].map(value => change ? Math.abs(value) : value));
   const scaled = (value: number) => scale === 'log' ? Math.log1p(value) : value;
 
   for (const feature of world.features) {
     const code = byIso.get(feature.properties.id);
     const value = code ? national.get(code) : undefined;
-    const shade = value === undefined || value < 0 ? '#dfe6df' : shades[
-      Math.min(4, Math.floor(5 * scaled(value) / (scaled(highest) || 1)))];
+    const magnitude = value === undefined ? 0 : value / (highest || 1);
+    const changeBin = magnitude === 0 ? 2 : magnitude < -0.5 ? 0 : magnitude < 0 ? 1 : magnitude <= 0.5 ? 3 : 4;
+    const shade = value === undefined ? '#dfe6df' : change ? diverging[changeBin] : value < 0 ? '#dfe6df' :
+      shades[Math.min(4, Math.floor(5 * scaled(value) / (scaled(highest) || 1)))];
     const country = svg('path', {d: path(feature) ?? '', class: code === reporter ? 'country selected' : 'country',
       fill: totals ? shade : code === reporter ? '#28704f' : '#dce5d9'});
     const title = svg('title');

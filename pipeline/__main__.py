@@ -251,6 +251,8 @@ def build_locked(raw, output, revision):
             sources["FBS"] = {"name": entry["DatasetName"], "release": entry["DateUpdate"],
                               "url": entry["FileLocation"], "sha256": checksum}
             manifest["foodBalances"] = build_food_balances(balances, staging, areas)
+        from pipeline.regions import build_regions
+        manifest["regions"] = build_regions(staging, areas)
         write_json(staging / "manifest.json", manifest)
         from pipeline.validate import validate
         validate(staging)
