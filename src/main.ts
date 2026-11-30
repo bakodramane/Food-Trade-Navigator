@@ -2,8 +2,8 @@ import './style.css';
 import branding from '../config/branding.json';
 import {csvCell, download, foodValid, manifestValid, partnersValid, read, regionsValid, totalsValid} from './data';
 import type {Key, Manifest, Partner, Total} from './data';
-import {balance, concentration, exposure, foodRatios, growth, mirrorDiscrepancy, share, unitValue} from './metrics';
-import {colours, diverging, drawMap, loadWorld, svg} from './map';
+import {balance, concentration, exposure, foodRatios, growth, mirrorDiscrepancy, seriesGrowth, share, unitValue} from './metrics';
+import {colours, diverging, drawMap, exportSvg, loadWorld, negativeColour, svg} from './map';
 
 const root = document.querySelector<HTMLDivElement>('#app')!;
 root.innerHTML = `
@@ -56,7 +56,7 @@ root.innerHTML = `
           </div>
           <div id="map-error" hidden>Map unavailable. Use the tables below. <button id="retry-map" type="button">Retry map</button></div>
         </div>
-        <div class="map-footer"><div id="legend"></div><a href="https://www.naturalearthdata.com/">Natural Earth boundaries</a></div>
+        <div class="map-footer"><div id="legend"></div><div class="map-links"><button type="button" id="map-svg">Download map (SVG)</button><a href="https://www.naturalearthdata.com/">Natural Earth boundaries</a></div></div>
       </section>
 
       <aside class="card profile" aria-labelledby="profile-country">
@@ -72,7 +72,7 @@ root.innerHTML = `
     </div>
 
     <div class="bottom-grid">
-      <section class="card analytics" aria-labelledby="trend-heading"><h2 id="trend-heading">Annual trend</h2><p id="trend-caption"></p><div id="trend"></div><details><summary>Annual values</summary><div id="trend-table"></div></details></section>
+      <section class="card analytics" aria-labelledby="trend-heading"><h2 id="trend-heading">Annual trend</h2><p id="trend-caption"></p><div id="trend"></div><p id="trend-summary" class="trend-summary"></p><details><summary>Annual values</summary><div id="trend-table"></div></details></section>
       <section class="card analytics" aria-labelledby="coverage-heading"><h2 id="coverage-heading">Coverage and concentration</h2><p>How bilateral observations compare with the national series.</p><div id="coverage"></div></section>
     </div>
 
@@ -121,7 +121,7 @@ root.innerHTML = `
     <p id="vintage"></p>
     <p>Imports run from partner to reporting country. Exports run from reporting country to partner. The map uses one FAOSTAT Detailed Trade Matrix reporting perspective at a time. Lines are schematic great-circle links between representative points. FAO may estimate or impute source values. National figures come from FAOSTAT Crops and livestock products and may differ from the bilateral sum.</p>
     <p>Partner shares use the matching national total. Known-partner coverage sums identified current-country and territory observations, including those without map geometry. HHI uses the known-partner sum as its denominator. Concentration is withheld below 90% coverage, above 100%, or with negative partner values. Missing values are shown as unavailable. Zero is a reported numeric observation.</p>
-    <p>Value is nominal thousands of US dollars (1,000 USD). Quantities are tonnes (t). Matched unit values divide trade USD by positive tonnes from the same source records. Composition can change across countries and years. Rankings include numeric current-country and territory observations. Ties share rank and are ordered by FAOSTAT code. Historical, aggregate and special areas remain in the bilateral table and are excluded from country rankings and concentration. Grey indicates missing data on the totals map. The selected country has an outline.</p>
+    <p>Value is nominal thousands of US dollars (1,000 USD). Quantities are tonnes (t). Matched unit values divide trade USD by positive tonnes from the same source records. Composition can change across countries and years. Rankings include numeric current-country and territory observations. Ties share rank and are ordered by FAOSTAT code. Historical, aggregate and special areas remain in the bilateral table and are excluded from country rankings and concentration. On the totals and change maps, hatching marks areas without an eligible observation and dark grey marks negative corrections. The selected country has an outline. The annual trend reports compound annual growth between the first and last numeric observations and states any missing intermediate years. Map downloads embed the title, legend, source, vintage and link.</p>
     <p>Country boundaries are from Natural Earth and follow its default de facto depiction. The boundaries and names imply no position on legal status. This independent project uses public FAOSTAT statistics and carries no FAO endorsement.</p>
     <p><a href="https://www.fao.org/faostat/en/#data/TM">FAOSTAT Detailed Trade Matrix</a> · <a href="https://www.fao.org/faostat/en/#data/TCL">FAOSTAT Crops and livestock products</a> · <a href="https://www.fao.org/contact-us/terms/db-terms-of-use/en/">FAO database terms</a></p>
   </section>
@@ -167,6 +167,7 @@ let previousTotals: Total[] = [];
 let baselineYear: number | undefined;
 let yearTimer: number | undefined;
 let loaded: State | undefined;
+let legendSummary = '';
 const defaults: State = {country: '59', item: '15', year: 0, flow: 'i', measure: 'v', view: 'flows', partner: '', scale: 'log'};
 const label = (code: string) => manifest.areas[code]?.label ?? code;
 const keyFor = (): Key => `${state.flow}${state.measure}`;
@@ -304,8 +305,13 @@ function updateMap() {
       steps.append(chip);
     });
     const max = Math.max(0, ...[...mapNational.values()].map(Math.abs));
-    legend.replaceChildren(steps, el('span', mapNational.size ?
-      `−${format(max)} to +${format(max)} ${unit()} · symmetric scale centred on zero` : 'No comparable previous-year observations'));
+    const labels = [`Decrease above ${format(max / 2)}`, `Decrease up to ${format(max / 2)}`, 'No change',
+      `Increase up to ${format(max / 2)}`, `Increase above ${format(max / 2)}`];
+    [...steps.children].forEach((chip, index) => { (chip as HTMLElement).title = `${labels[index]} ${unit()}`; });
+    const range = mapNational.size ?
+      `−${format(max)} to +${format(max)} ${unit()} · symmetric scale centred on zero` : 'No comparable previous-year observations';
+    legend.replaceChildren(steps, el('span', range), missingKey());
+    legendSummary = `${range}. Hatched: no comparable observation in both years.`;
   } else if (totals) {
     const highest = Math.max(0, ...mapNational.values());
     const bounds = colours.map((_, index) => state.scale === 'log' ?
@@ -322,15 +328,49 @@ function updateMap() {
     options(scale, [['log', 'Logarithmic'], ['linear', 'Linear']]);
     scale.value = state.scale;
     scale.addEventListener('change', () => change({scale: scale.value as State['scale']}));
-    legend.replaceChildren(steps, el('span', `0–${format(highest)} ${unit()} · breaks vary by view`), scale);
+    const range = `0–${format(highest)} ${unit()} · breaks vary by view`;
+    legend.replaceChildren(steps, el('span', range), missingKey());
+    const negatives = [...mapNational.values()].filter(value => value < 0).length;
+    if (negatives) {
+      const key = el('span', undefined, 'legend-key');
+      const chip = el('i');
+      chip.style.backgroundColor = negativeColour;
+      key.append(chip, `Negative correction (${negatives})`);
+      legend.append(key);
+    }
+    legend.append(scale);
+    legendSummary = `${range}. ${state.scale === 'log' ? 'Logarithmic, log(1 + x)' : 'Linear'} scale, five equal intervals. Hatched: no data.${negatives ? ' Dark grey: negative correction.' : ''}`;
   } else {
     const displayed = rendered.reduce((sum, row) => sum + row.value, 0);
     const denominator = identified.filter(row => row.value !== null);
     const omitted = denominator.length && denominator.every(row => row.value! >= 0) ?
       share(displayed, denominator.reduce((sum, row) => sum + row.value!, 0)) : null;
-    legend.replaceChildren(el('span', '⟶', 'line-key'), el('span', `${rendered.length} mapped links · ${omitted === null ? 'omitted share unavailable' : `${pct(100 - omitted)} of identified trade omitted`}`));
+    const links = `${rendered.length} mapped links · ${omitted === null ? 'omitted share unavailable' : `${pct(100 - omitted)} of identified trade omitted`}`;
+    legend.replaceChildren(el('span', '⟶', 'line-key'), el('span', links));
     if (bilateral.length && !mapped(state.country)) legend.append(el('span', '· Reporter has no map geometry'));
+    legendSummary = `${links}. Arrows point from ${state.flow === 'i' ? 'supplier to importer' : 'exporter to destination'}; width is proportional to the square root of the value. Lines are schematic links, not shipping routes.`;
   }
+}
+
+function missingKey() {
+  const key = el('span', undefined, 'legend-key');
+  key.append(el('i', undefined, 'legend-missing'), 'No data');
+  return key;
+}
+
+function exportMap() {
+  if (!world || loaded !== state) return;
+  const vintage = `TM ${manifest.sources.TM.release.slice(0, 10)}, TCL ${manifest.sources.TCL.release.slice(0, 10)}`;
+  const notes = [
+    `Legend: ${legendSummary}`,
+    `Source: FAO. FAOSTAT (${vintage}). Accessed ${manifest.retrieved?.slice(0, 10) ?? 'on an unrecorded date'}. ${manifest.licence}. Filtered and repackaged by ${branding.siteName}; no FAO endorsement.`,
+    'Boundaries: Natural Earth; boundaries and names imply no position on legal status.',
+    location.href,
+  ];
+  if (manifest.fixture) notes.unshift('SYNTHETIC TEST FIXTURE. These figures are not official statistics.');
+  const title = `${get('map-heading').textContent} · ${label(state.country)}`;
+  download(`faostat-map-${state.item}-${state.country}-${state.year}-${state.view}.svg`,
+    exportSvg(map, title, get('map-caption').textContent ?? '', notes), 'image/svg+xml;charset=utf-8');
 }
 
 function metric(parent: HTMLElement, name: string, value: string, detail?: string) {
@@ -657,6 +697,7 @@ async function renderTrend(snapshot: State, signal: AbortSignal) {
   const trend = get('trend');
   trend.replaceChildren(el('p', 'Loading annual totals…'));
   get('trend-table').replaceChildren();
+  text('trend-summary', '');
   text('trend-caption', `${label(snapshot.country)} · ${manifest.items[snapshot.item].label} · ${unit()} · FAOSTAT TCL`);
   const years = availableYears(snapshot.item);
   const periods = Array.from({length: years[0] - years.at(-1)! + 1}, (_, index) => years.at(-1)! + index);
@@ -712,6 +753,10 @@ async function renderTrend(snapshot: State, signal: AbortSignal) {
     previous = value;
   });
   trend.replaceChildren(chart);
+  const growthSummary = seriesGrowth(observations);
+  text('trend-summary', growthSummary.rate === null ? 'Compound annual growth unavailable: it needs positive first and last observations in different years.' :
+    `Compound annual growth ${growthSummary.start}–${growthSummary.end}: ${pct(growthSummary.rate)} a year` +
+    (growthSummary.missing ? ` · ${growthSummary.missing} missing intermediate ${growthSummary.missing === 1 ? 'year' : 'years'}, so the rate spans a gap` : ''));
   get('trend-table').replaceChildren(makeTable(['Year', unit(), 'FAOSTAT flag', 'Year-on-year change', 'Known-partner coverage', 'Conditional HHI'],
     observations.map(({period, value, flag, coverage, hhi}, index) =>
       [String(period), format(value), sourceFlag('TCL', flag), pct(growth(value, observations[index - 1]?.value ?? null)),
@@ -894,6 +939,7 @@ function wireUp() {
     updateMap();
   }));
   get('csv').addEventListener('click', exportData);
+  get('map-svg').addEventListener('click', exportMap);
   get('brief').addEventListener('click', () => {
     if (loaded !== state) return;
     const {identified, nationalTotal} = tradeData();

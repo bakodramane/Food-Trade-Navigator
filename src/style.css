@@ -81,7 +81,12 @@ h1 { font-family: Georgia, Cambria, serif; font-size: clamp(2.5rem, 4.6vw, 4.35r
 #legend select { padding: 3px; }
 .line-key { color: #2a7954; font-size: 1.24rem; line-height: 1; }
 .legend-steps { display: inline-flex; gap: 2px; }
-.legend-steps i { width: 12px; height: 9px; border-radius: 2px; }
+.legend-steps i, .legend-key i { width: 12px; height: 9px; border-radius: 2px; display: inline-block; }
+.legend-key { display: inline-flex; align-items: center; gap: 4px; }
+.legend-missing { background: repeating-linear-gradient(45deg, #eef1ec 0 2px, #b8c2b9 2px 3.5px); outline: 1px solid #d3dbd2; }
+.map-links { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.map-links button { border: 1px solid #d3dfd3; border-radius: 6px; background: #fff; color: var(--forest); font-size: .72rem; padding: 4px 8px; }
+.trend-summary { font-size: .78rem; color: var(--muted); margin-top: 6px; }
 .graticule { stroke: #dae6dc; stroke-width: .65; fill: none; pointer-events: none; }
 .country { stroke: #fafcf8; stroke-width: .65; vector-effect: non-scaling-stroke; }
 .country.selected { stroke: #184a33; stroke-width: 1.8; }

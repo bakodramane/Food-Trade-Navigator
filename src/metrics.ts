@@ -11,6 +11,31 @@ export function growth(current: number | null, previous: number | null) {
     ? null : 100 * (current - previous) / previous;
 }
 
+/**
+ * Compound annual growth rate in percent between two positive observations
+ * separated by `years` elapsed calendar years. Undefined for nonpositive or missing endpoints.
+ */
+export function cagr(start: number | null, end: number | null, years: number) {
+  return start === null || end === null || start <= 0 || end <= 0 || !Number.isInteger(years) || years <= 0
+    ? null : 100 * ((end / start) ** (1 / years) - 1);
+}
+
+/**
+ * CAGR across an annual series, from its first to its last numeric observation.
+ * Reports the actual endpoints and how many intermediate years are missing, so a
+ * rate spanning gaps is never presented as a complete series.
+ */
+export function seriesGrowth(series: {period: number; value: number | null}[]) {
+  const observed = series.filter(row => row.value !== null).sort((a, b) => a.period - b.period);
+  const first = observed[0];
+  const last = observed.at(-1);
+  if (!first || !last || first.period === last.period) return {start: null, end: null, rate: null, missing: 0};
+  const present = new Set(observed.map(row => row.period));
+  let missing = 0;
+  for (let period = first.period + 1; period < last.period; period++) if (!present.has(period)) missing++;
+  return {start: first.period, end: last.period, rate: cagr(first.value, last.value, last.period - first.period), missing};
+}
+
 export function concentration(values: (number | null)[], total: number | null, threshold = 90) {
   const numeric = values.filter((value): value is number => value !== null);
   const known = numeric.reduce((sum, value) => sum + value, 0);

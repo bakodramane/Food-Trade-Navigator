@@ -31,6 +31,13 @@ type MapOptions = {
 const shades = ['#d8eada', '#b4d7b9', '#7db88c', '#479a69', '#236b4b'];
 export const colours = shades;
 export const diverging = ['#a7492c', '#d68667', '#edf1eb', '#78af91', '#26714f'];
+/** Hatched fill for areas without an eligible observation; distinct from every palette step. */
+export const missingColour = '#eef1ec';
+export const hatchColour = '#b8c2b9';
+export const noDataFill = 'url(#no-data)';
+/** Negative national totals are corrections; they are kept out of the nonnegative sequential palette. */
+export const negativeColour = '#9aa59c';
+const routeColours = {'arrow': '#36825f', 'arrow-selected': '#a94d22'};
 
 export function drawMap(root: SVGSVGElement, settings: MapOptions) {
   const {world, areas, reporter, partner, flows, national, totals, change, importing, scale} = settings;
@@ -38,10 +45,19 @@ export function drawMap(root: SVGSVGElement, settings: MapOptions) {
     .map(([code, area]) => [area.iso, code]));
   const points = new Map(world.features.map(({properties}) => [properties.id, properties.point]));
   const defs = svg('defs');
-  const arrow = svg('marker', {id: 'arrow', viewBox: '0 0 10 10', refX: 9, refY: 5,
-    markerWidth: 8, markerHeight: 8, orient: 'auto', markerUnits: 'userSpaceOnUse'});
-  arrow.append(svg('path', {d: 'M 0 0 L 10 5 L 0 10 z', fill: 'context-stroke'}));
-  defs.append(arrow);
+  // One marker per colour: context-stroke is not supported by every browser,
+  // and a black fallback arrowhead would hide which link is selected.
+  for (const [id, colour] of Object.entries(routeColours)) {
+    const arrow = svg('marker', {id, viewBox: '0 0 10 10', refX: 9, refY: 5,
+      markerWidth: 8, markerHeight: 8, orient: 'auto', markerUnits: 'userSpaceOnUse'});
+    arrow.append(svg('path', {d: 'M 0 0 L 10 5 L 0 10 z', fill: colour}));
+    defs.append(arrow);
+  }
+  const hatch = svg('pattern', {id: 'no-data', width: 6, height: 6, patternUnits: 'userSpaceOnUse',
+    patternTransform: 'rotate(45)'});
+  hatch.append(svg('rect', {width: 6, height: 6, fill: missingColour}),
+    svg('line', {x1: 0, y1: 0, x2: 0, y2: 6, stroke: hatchColour, 'stroke-width': 2}));
+  defs.append(hatch);
   const layer = svg('g', {transform: `translate(${450 + settings.pan[0]} ${230 + settings.pan[1]}) scale(${settings.zoom}) translate(-450 -230)`});
   root.replaceChildren(defs, layer);
   layer.append(svg('path', {d: path(geoGraticule10()) ?? '', class: 'graticule'}));
@@ -53,7 +69,7 @@ export function drawMap(root: SVGSVGElement, settings: MapOptions) {
     const value = code ? national.get(code) : undefined;
     const magnitude = value === undefined ? 0 : value / (highest || 1);
     const changeBin = magnitude === 0 ? 2 : magnitude < -0.5 ? 0 : magnitude < 0 ? 1 : magnitude <= 0.5 ? 3 : 4;
-    const shade = value === undefined ? '#dfe6df' : change ? diverging[changeBin] : value < 0 ? '#dfe6df' :
+    const shade = value === undefined ? noDataFill : change ? diverging[changeBin] : value < 0 ? negativeColour :
       shades[Math.min(4, Math.floor(5 * scaled(value) / (scaled(highest) || 1)))];
     const country = svg('path', {d: path(feature) ?? '', class: code === reporter ? 'country selected' : 'country',
       fill: totals ? shade : code === reporter ? '#28704f' : '#dce5d9'});
@@ -79,8 +95,9 @@ export function drawMap(root: SVGSVGElement, settings: MapOptions) {
     const line: LineString = {type: 'LineString', coordinates: Array.from({length: 25},
       (_, i) => curve(0.035 + i * 0.93 / 24))};
     const route = svg('path', {d: path(line) ?? '', class: 'route',
-      'marker-end': 'url(#arrow)', 'stroke-width': 0.9 + 3.4 * Math.sqrt(flow.value / max),
-      stroke: flow.code === partner ? '#a94d22' : '#36825f'});
+      'marker-end': flow.code === partner ? 'url(#arrow-selected)' : 'url(#arrow)',
+      'stroke-width': 0.9 + 3.4 * Math.sqrt(flow.value / max),
+      stroke: flow.code === partner ? routeColours['arrow-selected'] : routeColours.arrow});
     const title = svg('title');
     title.textContent = settings.describe(flow.code, "bilateral");
     route.append(title);
@@ -89,6 +106,9 @@ export function drawMap(root: SVGSVGElement, settings: MapOptions) {
     const point = projection(endpoint);
     if (point) {
       const dot = svg('circle', {cx: point[0], cy: point[1], r: 3.1, class: 'partner-dot'});
+      const label = svg('title');
+      label.textContent = settings.describe(flow.code, "bilateral");
+      dot.append(label);
       dot.addEventListener('click', () => settings.onPartner(flow.code));
       layer.append(dot);
     }
@@ -98,4 +118,40 @@ export function drawMap(root: SVGSVGElement, settings: MapOptions) {
     layer.append(svg('circle', {cx: point[0], cy: point[1], r: 10, class: 'origin-ring'}),
       svg('circle', {cx: point[0], cy: point[1], r: 5.6, class: 'origin-dot'}));
   }
+}
+
+/** Map styles inlined into exported SVGs, mirroring the on-screen stylesheet. */
+const exportStyles = `.graticule{stroke:#dae6dc;stroke-width:.65;fill:none}
+.country{stroke:#fafcf8;stroke-width:.65}.country.selected{stroke:#184a33;stroke-width:1.8}
+.route{fill:none;opacity:.74;stroke-linecap:round}
+.partner-dot,.origin-dot{fill:#256d4a;stroke:#fff;stroke-width:1.2}.origin-ring{fill:#fff9;stroke:#2a7250;stroke-width:1}
+text{font-family:system-ui,sans-serif;fill:#1d3228}.subtitle,.source{fill:#53655b}`;
+
+/**
+ * Serialise the rendered map as a standalone SVG with a title, legend description,
+ * source and vintage, so a downloaded image cannot be separated from its provenance.
+ */
+export function exportSvg(root: SVGSVGElement, title: string, subtitle: string, notes: string[]) {
+  const [x, y, width, height] = (root.getAttribute('viewBox') ?? '0 25 900 445').split(' ').map(Number);
+  const top = 48;
+  const lineHeight = 15;
+  const bottom = 14 + notes.length * lineHeight;
+  const output = svg('svg', {viewBox: `${x} ${y - top} ${width} ${height + top + bottom}`,
+    width, height: height + top + bottom});
+  const style = svg('style');
+  style.textContent = exportStyles;
+  const heading = svg('text', {x: x + 12, y: y - top + 22, 'font-size': 16, 'font-weight': 700});
+  heading.textContent = title;
+  const detail = svg('text', {x: x + 12, y: y - top + 40, 'font-size': 11, class: 'subtitle'});
+  detail.textContent = subtitle;
+  output.append(style, svg('rect', {x, y: y - top, width, height: height + top + bottom, fill: '#ffffff'}),
+    heading, detail);
+  for (const child of root.children) output.append(child.cloneNode(true));
+  output.querySelectorAll('title').forEach(node => node.remove());
+  notes.forEach((note, index) => {
+    const line = svg('text', {x: x + 12, y: y + height + 14 + index * lineHeight, 'font-size': 10, class: 'source'});
+    line.textContent = note;
+    output.append(line);
+  });
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(output);
 }
