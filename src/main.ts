@@ -78,7 +78,7 @@ root.innerHTML = h`
           </div>
           <div id="map-error" hidden>${t.mapUnavailable} <button id="retry-map" type="button">${t.retryMap}</button></div>
         </div>
-        <div class="map-footer"><div id="legend"></div><div class="map-links"><span class="map-hint">${t.mapHint}</span><button type="button" id="map-svg">${t.downloadMap}</button><a href="https://www.naturalearthdata.com/">${t.boundariesLink}</a></div></div>
+        <div class="map-footer"><div id="legend"></div><div class="map-links"><span class="map-hint">${t.mapHint}</span><button type="button" id="map-labels" aria-pressed="true">${t.mapLabels}</button><button type="button" id="map-svg">${t.downloadMap}</button><a href="https://www.naturalearthdata.com/">${t.boundariesLink}</a></div></div>
       </section>
 
       <aside class="card profile" aria-labelledby="profile-country">
@@ -202,6 +202,8 @@ let baselineYear: number | undefined;
 let yearTimer: number | undefined;
 let loaded: State | undefined;
 let legendSummary = '';
+/** Country names beside the dots and values beside the arrows; an interface preference, not part of the shared view. */
+let showLabels = true;
 const hhiFormat = new Intl.NumberFormat(t.locale, {minimumFractionDigits: 3, maximumFractionDigits: 3});
 /** Move or zoom the map in place; a full redraw is only needed when the data or filters change. */
 function setView(view: View) {
@@ -385,7 +387,7 @@ function updateMap() {
   const flows = ranking
     .slice(0, Number(limit.value))
     .filter(row => (row.value ?? 0) > 0)
-    .map(row => ({code: row.code, value: row.value!}));
+    .map(row => ({code: row.code, value: row.value!, name: label(row.code), valueText: format(row.value, compact)}));
   const totals = state.view !== 'flows';
   const changeMode = state.view === 'change';
   const mapNational = new Map(
@@ -406,6 +408,9 @@ function updateMap() {
     reporter: state.country,
     partner: state.partner,
     flows: rendered,
+    labels: showLabels,
+    reporterName: label(state.country),
+    avoid: () => [...document.querySelectorAll('.map-controls')],
     national: mapNational,
     totals,
     change: changeMode,
@@ -427,6 +432,7 @@ function updateMap() {
     onPartner: code => change({partner: code}),
   });
   const legend = get('legend');
+  get('map-labels').hidden = totals;
   if (changeMode) {
     const steps = el('span', undefined, 'legend-steps');
     diverging.forEach(colour => {
@@ -493,8 +499,10 @@ function updateMap() {
         : null;
     const links = t.mappedLinks(rendered.length, omitted === null ? null : pct(100 - omitted));
     legend.replaceChildren(el('span', '⟶', 'line-key'), el('span', links));
+    const labelled = showLabels && rendered.length > 0;
+    if (labelled) legend.append(el('span', t.arrowLabels(unit())));
     if (bilateral.length && !mapped(state.country)) legend.append(el('span', t.noReporterGeometry));
-    legendSummary = t.flowsSummary(links, state.flow === 'i');
+    legendSummary = t.flowsSummary(links, state.flow === 'i') + (labelled ? ` ${t.arrowLabels(unit())}.` : '');
   }
 }
 
@@ -1269,6 +1277,13 @@ function wireUp() {
     .querySelectorAll<HTMLButtonElement>('[data-pan]')
     .forEach(button => button.addEventListener('click', () => setView(panBy(mapView, ...pans[button.dataset.pan!]))));
   attachNavigation(map, {get: () => mapView, set: setView});
+  // Labels keep a readable size when the map is resized, for example on rotating a phone.
+  new ResizeObserver(() => applyView(map, mapView)).observe(map);
+  get('map-labels').addEventListener('click', () => {
+    showLabels = !showLabels;
+    get('map-labels').setAttribute('aria-pressed', String(showLabels));
+    updateMap();
+  });
   get('csv').addEventListener('click', exportData);
   get('map-svg').addEventListener('click', exportMap);
   get('brief').addEventListener('click', () => {

@@ -101,7 +101,7 @@ Update this table with each milestone commit (short SHA, date, validation).
 | Milestone | Status | Commit | Validation |
 | --- | --- | --- | --- |
 | 0. Plan hand-off | Done | this commit | n/a |
-| 1. Map labels | Not started | | |
+| 1. Map labels | Done | the commit adding `src/labels.ts` | `npm test` 31/31; lint, tsc; fixture Chromium 9/9; real-data Chromium 10/10; visual check on real data |
 | 2. Video recording | Not started | | |
 | 3. Top-5 card | Not started | | |
 | 4. Streamlit app | Not started | | |

@@ -2,6 +2,8 @@ import {geoEqualEarth, geoGraticule10, geoInterpolate, geoPath} from 'd3-geo';
 import type {FeatureCollection, Geometry, LineString} from 'geojson';
 import type {Area} from './data';
 import {read} from './data';
+import {labelFont, labelLines, labelSize, labelWeight, placeLabels} from './labels';
+import type {LabelCandidate, Obstacle} from './labels';
 import {wrapText} from './text';
 import {transform} from './viewport';
 import type {View} from './viewport';
@@ -28,7 +30,13 @@ type MapOptions = {
   areas: Record<string, Area>;
   reporter: string;
   partner: string;
-  flows: {code: string; value: number}[];
+  /** Mapped links, largest first; `name` and `valueText` are the label texts, formatted by the caller. */
+  flows: {code: string; value: number; name: string; valueText: string}[];
+  /** Show country names beside the dots and values beside the arrows (flows view only). */
+  labels: boolean;
+  reporterName: string;
+  /** Elements drawn over the map (such as the zoom buttons) that labels must not hide behind. */
+  avoid?: () => Element[];
   national: Map<string, number>;
   totals: boolean;
   change: boolean;
@@ -83,6 +91,7 @@ export function drawMap(root: SVGSVGElement, settings: MapOptions) {
   defs.append(hatch);
   const layer = svg('g', {class: 'viewport', transform: transform(settings.view)});
   root.replaceChildren(defs, layer);
+  labelState.delete(root);
   layer.append(svg('path', {d: path(geoGraticule10()) ?? '', class: 'graticule'}));
   const highest = Math.max(0, ...[...national.values()].map(value => (change ? Math.abs(value) : value)));
   const scaled = (value: number) => (scale === 'log' ? Math.log1p(value) : value);
@@ -119,11 +128,22 @@ export function drawMap(root: SVGSVGElement, settings: MapOptions) {
   const origin = points.get(areas[reporter]?.iso ?? '');
   if (!origin) return;
   const max = Math.max(1, ...flows.map(flow => flow.value));
+  const candidates: LabelCandidate[] = [];
+  const obstacles: Obstacle[] = [];
+  const originPoint = projection(origin);
+  if (originPoint) {
+    candidates.push({id: `o:${reporter}`, kind: 'origin', point: originPoint, lines: labelLines(settings.reporterName), radius: 10});
+    obstacles.push({id: `o:${reporter}`, point: originPoint, radius: 10});
+  }
+  // The selected partner is labelled first, then partners by value, each name before its value.
+  const ordered = [...flows.filter(flow => flow.code === partner), ...flows.filter(flow => flow.code !== partner)];
+  const labelled = new Map<string, LabelCandidate[]>();
   for (const flow of [...flows].reverse()) {
     const endpoint = points.get(areas[flow.code]?.iso ?? '');
     if (!endpoint || flow.code === reporter) continue;
     const curve = geoInterpolate(...((importing ? [endpoint, origin] : [origin, endpoint]) as [[number, number], [number, number]]));
     const line: LineString = {type: 'LineString', coordinates: Array.from({length: 25}, (_, i) => curve(0.035 + (i * 0.93) / 24))};
+    const middle = projection(curve(0.5));
     const route = svg('path', {
       d: path(line) ?? '',
       class: 'route',
@@ -144,21 +164,124 @@ export function drawMap(root: SVGSVGElement, settings: MapOptions) {
       dot.append(label);
       dot.addEventListener('click', () => settings.onPartner(flow.code));
       layer.append(dot);
+      obstacles.push({id: `n:${flow.code}`, point, radius: 3.1});
     }
+    labelled.set(flow.code, [
+      ...(point ? [{id: `n:${flow.code}`, kind: 'name' as const, point, lines: labelLines(flow.name), radius: 3.1}] : []),
+      ...(middle
+        ? [
+            {
+              id: `v:${flow.code}`,
+              kind: 'value' as const,
+              point: middle,
+              lines: [flow.valueText],
+              requires: point ? `n:${flow.code}` : undefined,
+            },
+          ]
+        : []),
+    ]);
   }
-  const point = projection(origin);
-  if (point) {
+  if (originPoint) {
     layer.append(
-      svg('circle', {cx: point[0], cy: point[1], r: 10, class: 'origin-ring'}),
-      svg('circle', {cx: point[0], cy: point[1], r: 5.6, class: 'origin-dot'}),
+      svg('circle', {cx: originPoint[0], cy: originPoint[1], r: 10, class: 'origin-ring'}),
+      svg('circle', {cx: originPoint[0], cy: originPoint[1], r: 5.6, class: 'origin-dot'}),
     );
   }
+  if (!settings.labels) return;
+  for (const flow of ordered) candidates.push(...(labelled.get(flow.code) ?? []));
+  const group = svg('g', {class: 'map-labels'});
+  const nodes = candidates.map(candidate => {
+    const code = candidate.id.slice(2);
+    const selected = code === partner && candidate.kind !== 'origin' ? ' selected' : '';
+    const node = svg('g', {class: `map-label ${candidate.kind}${selected}`});
+    const text = svg('text', {
+      'font-size': labelSize[candidate.kind],
+      'font-weight': labelWeight[candidate.kind],
+      'font-family': labelFont,
+    });
+    for (const line of candidate.lines) {
+      const tspan = svg('tspan');
+      tspan.textContent = line;
+      text.append(tspan);
+    }
+    node.append(text);
+    group.append(node);
+    return node;
+  });
+  layer.append(group);
+  labelState.set(root, {candidates, obstacles, nodes, view: settings.view, scale: 1, avoid: settings.avoid ?? (() => [])});
+  layoutLabels(root, settings.view);
+}
+
+type LabelState = {
+  candidates: LabelCandidate[];
+  obstacles: Obstacle[];
+  nodes: SVGGElement[];
+  view: View;
+  scale: number;
+  /** On-page elements drawn over the map, such as the zoom buttons. */
+  avoid: () => Element[];
+};
+const labelState = new WeakMap<SVGSVGElement, LabelState>();
+const round = (value: number) => Math.round(value * 100) / 100;
+
+/**
+ * Labels keep a readable on-screen size on narrow screens, where the map is drawn small.
+ * Exports use scale 1, since their size depends only on the 900-unit viewBox.
+ */
+function displayScale(root: SVGSVGElement) {
+  const matrix = root.getScreenCTM?.();
+  const pixelsPerUnit = matrix ? Math.hypot(matrix.a, matrix.b) : 0;
+  return pixelsPerUnit > 0 ? Math.min(2.4, Math.max(1, 0.95 / pixelsPerUnit)) : 1;
+}
+
+/** Boxes of elements drawn over the map, in viewBox units. */
+function reservedBoxes(root: SVGSVGElement, elements: Element[]) {
+  const matrix = root.getScreenCTM?.()?.inverse();
+  if (!matrix) return [];
+  return elements.flatMap(element => {
+    const rect = element.getBoundingClientRect();
+    if (!rect.width || !rect.height) return [];
+    const [a, b] = [new DOMPoint(rect.left, rect.top), new DOMPoint(rect.right, rect.bottom)].map(point => point.matrixTransform(matrix));
+    return [{left: a.x, top: a.y, right: b.x, bottom: b.y}];
+  });
+}
+
+/**
+ * Place every label for the current view; labels keep their on-screen size at any zoom.
+ * `onPage` is false for exports, which have no buttons drawn over the map.
+ */
+function layoutLabels(root: SVGSVGElement, view: View, scale = displayScale(root), onPage = true) {
+  const state = labelState.get(root);
+  if (!state) return;
+  state.view = view;
+  state.scale = scale;
+  const [x, y, width, height] = (root.getAttribute('viewBox') ?? '0 25 900 445').split(' ').map(Number);
+  const bounds = {left: x + 2, top: y + 2, right: x + width - 2, bottom: y + height - 2};
+  const reserved = onPage ? reservedBoxes(root, state.avoid()) : [];
+  placeLabels(state.candidates, state.obstacles, view, bounds, scale, reserved).forEach((placement, index) => {
+    const node = state.nodes[index];
+    if (!placement) {
+      node.setAttribute('display', 'none');
+      return;
+    }
+    const [px, py] = state.candidates[index].point;
+    node.removeAttribute('display');
+    node.setAttribute('transform', `translate(${round(px)} ${round(py)}) scale(${Math.round((scale / view.zoom) * 1e4) / 1e4})`);
+    const text = node.firstElementChild!;
+    text.setAttribute('text-anchor', placement.anchor);
+    [...text.children].forEach((line, row) => {
+      line.setAttribute('x', String(round(placement.dx)));
+      line.setAttribute('y', String(round(placement.dy + row * placement.lineHeight)));
+    });
+  });
 }
 
 /** Move the rendered map without rebuilding it, so dragging and zooming stay responsive. */
 export function applyView(root: SVGSVGElement, view: View) {
   root.querySelector(':scope > g.viewport')?.setAttribute('transform', transform(view));
   root.classList.toggle('zoomed', view.zoom > 1);
+  layoutLabels(root, view);
 }
 
 /** Map styles inlined into exported SVGs, mirroring the on-screen stylesheet. */
@@ -166,7 +289,10 @@ const exportStyles = `.graticule{stroke:#dae6dc;stroke-width:.65;fill:none}
 .country{stroke:#fafcf8;stroke-width:.65}.country.selected{stroke:#184a33;stroke-width:1.8}
 .route{fill:none;opacity:.74;stroke-linecap:round}
 .partner-dot,.origin-dot{fill:#256d4a;stroke:#fff;stroke-width:1.2}.origin-ring{fill:#fff9;stroke:#2a7250;stroke-width:1}
-text{font-family:system-ui,sans-serif;fill:#1d3228}.subtitle,.source{fill:#53655b}`;
+text{font-family:system-ui,sans-serif;fill:#1d3228}.subtitle,.source{fill:#53655b}
+.map-label text{font-family:${labelFont};paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round;stroke-opacity:.92}
+.map-label.name text{fill:#1d3228}.map-label.origin text{fill:#184a33}
+.map-label.value text{fill:#1f5c40;font-variant-numeric:tabular-nums}.map-label.selected text{fill:#8f3f1b}`;
 
 /**
  * Serialise the rendered map as a standalone SVG with a title, legend description,
@@ -187,7 +313,11 @@ export function exportSvg(root: SVGSVGElement, title: string, subtitle: string, 
   const detail = svg('text', {x: x + 12, y: y - top + 40, 'font-size': 11, class: 'subtitle'});
   detail.textContent = subtitle;
   output.append(style, svg('rect', {x, y: y - top, width, height: height + top + bottom, fill: '#ffffff'}), heading, detail);
+  // Exported labels use the standard scale and ignore the on-page buttons drawn over the map.
+  const labels = labelState.get(root);
+  if (labels) layoutLabels(root, labels.view, 1, false);
   for (const child of root.children) output.append(child.cloneNode(true));
+  if (labels) layoutLabels(root, labels.view);
   output.querySelectorAll('title').forEach(node => node.remove());
   lines.forEach((note, index) => {
     const line = svg('text', {x: x + 12, y: y + height + 14 + index * lineHeight, 'font-size': 10, class: 'source'});

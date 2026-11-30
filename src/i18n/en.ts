@@ -54,6 +54,8 @@ export const en = {
   mapUnavailable: 'Map unavailable. Use the tables below.',
   retryMap: 'Retry map',
   downloadMap: 'Download map (SVG)',
+  mapLabels: 'Labels',
+  arrowLabels: (unit: string) => `Arrow labels in ${unit}`,
   boundariesLink: 'Natural Earth boundaries',
 
   countryProfile: 'COUNTRY PROFILE',

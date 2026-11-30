@@ -57,6 +57,8 @@ export const fr: Messages = {
   mapHint: 'Faites glisser pour déplacer. Ctrl + molette ou pincement pour zoomer.',
   mapUnavailable: 'Carte indisponible. Utilisez les tableaux ci-dessous.',
   retryMap: 'Recharger la carte',
+  mapLabels: 'Étiquettes',
+  arrowLabels: (unit: string) => `Étiquettes des flèches en ${unit}`,
   downloadMap: 'Télécharger la carte (SVG)',
   boundariesLink: 'Frontières Natural Earth',
 

@@ -460,6 +460,35 @@ h1 {
 .route:hover {
   opacity: 1;
 }
+.map-labels {
+  pointer-events: none;
+  user-select: none;
+}
+/* Sizes and the font stack are set on each label by map.ts; a white halo keeps text legible over borders and arrows. */
+.map-label text {
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  stroke-opacity: 0.92;
+}
+.map-label.name text {
+  fill: #1d3228;
+}
+.map-label.origin text {
+  fill: #184a33;
+}
+.map-label.value text {
+  fill: #1f5c40;
+  font-variant-numeric: tabular-nums;
+}
+.map-label.selected text {
+  fill: #8f3f1b;
+}
+.map-links button[aria-pressed='true'] {
+  background: #e7f1e8;
+  border-color: #9cc3a6;
+}
 .partner-dot,
 .origin-dot {
   fill: #256d4a;

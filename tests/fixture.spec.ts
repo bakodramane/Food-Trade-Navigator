@@ -68,7 +68,41 @@ test('CSV and SVG map downloads carry the full table and provenance', async ({pa
   expect(image).toContain('SYNTHETIC TEST FIXTURE');
   expect(image).toContain('Source: FAO. FAOSTAT');
   expect(image).toContain('marker-end="url(#arrow)"');
+  expect(image).toContain('<tspan x=');
+  expect(image).toContain('Russian Federation</tspan>');
+  expect(image).toContain('.map-label text{font-family:Inter');
+  expect(image).toContain('Arrow labels in 1,000 USD');
   expect(image).not.toContain('<title>');
+});
+
+test('flows map names the countries beside the dots and values the arrows', async ({page}) => {
+  const violations = await open(page);
+  const shown = (kind: string) => page.locator(`.map-label.${kind}:not([display])`);
+  await expect(shown('origin')).toHaveText('Egypt');
+  await expect(shown('name').filter({hasText: 'Russian Federation'})).toHaveCount(1);
+  await expect(shown('value').filter({hasText: /^3\.9k$/})).toHaveCount(1);
+  await expect(page.locator('#legend')).toContainText('Arrow labels in 1,000 USD');
+  // Placed labels never overlap each other.
+  const boxes = await page
+    .locator('.map-label:not([display])')
+    .evaluateAll(nodes => nodes.map(node => node.querySelector('text')!.getBoundingClientRect().toJSON() as DOMRect));
+  for (const [index, a] of boxes.entries())
+    for (const b of boxes.slice(index + 1))
+      expect(a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).toBe(false);
+  // Labels stay the same size on screen when zoomed in.
+  const before = await shown('origin').locator('text').boundingBox();
+  await page.getByRole('button', {name: 'Zoom in'}).click();
+  const after = await shown('origin').locator('text').boundingBox();
+  expect(Math.abs(after!.height - before!.height)).toBeLessThan(1);
+  const toggle = page.getByRole('button', {name: 'Labels', exact: true});
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.map-label')).toHaveCount(0);
+  await expect(page.locator('#legend')).not.toContainText('Arrow labels');
+  await page.getByRole('button', {name: 'Totals', exact: true}).click();
+  await expect(toggle).toBeHidden();
+  expect(violations).toEqual([]);
 });
 
 test('partial coverage withholds concentration and the mobile view passes axe', async ({page}) => {
