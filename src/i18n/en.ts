@@ -72,7 +72,8 @@ export const en = {
   otherExporters: 'Other observed exporters',
   regionalTrade: 'Regional trade',
   mirrorHeading: 'Compare mirror declarations',
-  mirrorNote: 'Differences can reflect freight and insurance, timing, partner attribution or re-exports. The selected reporting perspective still determines the map and CSV.',
+  mirrorNote:
+    'Differences can reflect freight and insurance, timing, partner attribution or re-exports. The selected reporting perspective still determines the map and CSV.',
   compareCountries: 'Compare up to four countries',
   countryNumber: (n: number) => `Country ${n}`,
   chooseCountry: 'Choose a country',
@@ -95,14 +96,20 @@ export const en = {
   linkTerms: 'FAO database terms',
   projectRepository: 'Project repository ↗',
 
-  flowName: (flow: 'i' | 'e'): string => flow === 'i' ? 'imports' : 'exports',
+  flowName: (flow: 'i' | 'e'): string => (flow === 'i' ? 'imports' : 'exports'),
   unitValue: '1,000 USD',
   unitQuantity: 't',
   percent: (value: string) => `${value}%`,
   noFlag: 'No flag',
   unknownFlag: 'Unknown flag',
-  areaKind: {country: 'country', historical: 'historical', special: 'special', aggregate: 'aggregate',
-    world: 'world', unmapped: 'unmapped'} as Record<string, string>,
+  areaKind: {
+    country: 'country',
+    historical: 'historical',
+    special: 'special',
+    aggregate: 'aggregate',
+    world: 'world',
+    unmapped: 'unmapped',
+  } as Record<string, string>,
   stage: {primary: 'primary', processed: 'processed'} as Record<string, string>,
   unavailable: 'Unavailable',
   changeUnavailable: 'Change unavailable',
@@ -187,7 +194,8 @@ export const en = {
     `${item} · ${year} · ${flow} · ${unit} · UN M49 regions and FAOSTAT TM/TCL`,
   loadingRegions: 'Loading regional observations…',
   noRegions: 'No bilateral regional observations for these filters.',
-  regionsNote: 'Shares use mapped bilateral TM observations. Coverage compares their sum with the sum of available TCL country totals. The figures use one declaration perspective and exclude self-pairs and FAOSTAT aggregate records.',
+  regionsNote:
+    'Shares use mapped bilateral TM observations. Coverage compares their sum with the sum of available TCL country totals. The figures use one declaration perspective and exclude self-pairs and FAOSTAT aggregate records.',
   reportersIn: 'Reporters in',
   withinRegion: 'Within region',
   outsideRegion: 'Outside region',
@@ -219,8 +227,7 @@ export const en = {
   alternativesNote: 'Observed national exports in FAOSTAT TCL. Export volume does not measure available capacity.',
   noAlternatives: 'No eligible export totals for these filters.',
 
-  foodCaption: (group: string, year: number, unit: string, release: string) =>
-    `${group} · ${year} · ${unit} · FAOSTAT FBS (${release})`,
+  foodCaption: (group: string, year: number, unit: string, release: string) => `${group} · ${year} · ${unit} · FAOSTAT FBS (${release})`,
   foodGroupNote: (group: string, item: string, others: string[]) =>
     `“${group}” is a FAOSTAT Food Balances product group, which can combine several products and processing stages converted to a common basis. The ratios describe the whole group, not only ${item}.` +
     (others.length ? ` The same group is shown for ${others.join(', ')}.` : ''),
@@ -236,11 +243,11 @@ export const en = {
   foodElement: 'Food Balances element',
   sourceFlag: 'Source flag',
   foodQuantitiesTable: 'Food balance quantities',
-  foodNote: 'Both ratios divide by apparent supply when it is positive and all three inputs are nonnegative. Stock movements can make apparent supply differ from FAOSTAT domestic supply. Food-balance product groups can include processed equivalents. These ratios measure supply composition.',
+  foodNote:
+    'Both ratios divide by apparent supply when it is positive and all three inputs are nonnegative. Stock movements can make apparent supply differ from FAOSTAT domestic supply. Food-balance product groups can include processed equivalents. These ratios measure supply composition.',
   foodFailed: 'Food Balances could not be loaded.',
 
-  portfolioCaption: (country: string, year: number, flow: string, unit: string) =>
-    `${country} · ${year} · ${flow} · ${unit} · FAOSTAT TCL`,
+  portfolioCaption: (country: string, year: number, flow: string, unit: string) => `${country} · ${year} · ${flow} · ${unit} · FAOSTAT TCL`,
   loadingPortfolio: 'Loading commodity totals…',
   portfolioFailed: 'Commodity totals could not be loaded.',
 

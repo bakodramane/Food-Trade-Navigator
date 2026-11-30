@@ -3,7 +3,7 @@ import type {Messages} from './en.ts';
 // Interface en français. Les libellés des données (pays, produits, régions et symboles)
 // proviennent de la version anglaise de FAOSTAT et ne sont pas traduits ici.
 // Terminologie alignée sur l'interface française de FAOSTAT ; à faire relire avant toute publication institutionnelle.
-const nbsp = ' ';
+const nbsp = '\u202f';
 
 export const fr: Messages = {
   locale: 'fr-FR',
@@ -72,11 +72,13 @@ export const fr: Messages = {
   scenarioIntro: 'Estimez la perte directe liée à une baisse hypothétique des importations en provenance d’un fournisseur.',
   supplier: 'Fournisseur',
   reduction: 'Réduction',
-  scenarioNote: 'Scénario statique. Tous les autres flux restent constants ; la substitution, les stocks et les effets de prix sont exclus.',
+  scenarioNote:
+    'Scénario statique. Tous les autres flux restent constants ; la substitution, les stocks et les effets de prix sont exclus.',
   otherExporters: 'Autres exportateurs observés',
   regionalTrade: 'Commerce régional',
   mirrorHeading: 'Comparer les déclarations miroirs',
-  mirrorNote: 'Les écarts peuvent refléter le fret et l’assurance, le calendrier, l’attribution du partenaire ou les réexportations. La perspective déclarante choisie détermine toujours la carte et le CSV.',
+  mirrorNote:
+    'Les écarts peuvent refléter le fret et l’assurance, le calendrier, l’attribution du partenaire ou les réexportations. La perspective déclarante choisie détermine toujours la carte et le CSV.',
   compareCountries: 'Comparer jusqu’à quatre pays',
   countryNumber: (n: number) => `Pays ${n}`,
   chooseCountry: 'Choisir un pays',
@@ -93,20 +95,27 @@ export const fr: Messages = {
     'Les bilans alimentaires utilisent des groupes de produits FAOSTAT, tels que « Rice and products », qui réunissent plusieurs produits et stades de transformation convertis sur une base commune. Un même groupe peut couvrir plusieurs formes commercialisées : les ratios de dépendance décrivent donc le groupe et non le seul produit sélectionné.',
     'Les frontières proviennent de Natural Earth et suivent sa représentation de facto par défaut. Les frontières et les noms n’impliquent aucune prise de position quant au statut juridique. Ce projet indépendant utilise des statistiques publiques de FAOSTAT et n’est pas approuvé par la FAO.',
   ],
-  dataLabelsNote: 'Les noms de pays, de produits, de régions et de symboles proviennent de la version anglaise de FAOSTAT et sont affichés tels quels.',
+  dataLabelsNote:
+    'Les noms de pays, de produits, de régions et de symboles proviennent de la version anglaise de FAOSTAT et sont affichés tels quels.',
   linkTradeMatrix: 'FAOSTAT, matrice détaillée du commerce',
   linkCropsLivestock: 'FAOSTAT, cultures et produits animaux',
   linkTerms: 'Conditions d’utilisation des bases de données de la FAO',
   projectRepository: 'Dépôt du projet ↗',
 
-  flowName: (flow: 'i' | 'e') => flow === 'i' ? 'importations' : 'exportations',
+  flowName: (flow: 'i' | 'e') => (flow === 'i' ? 'importations' : 'exportations'),
   unitValue: '1 000 USD',
   unitQuantity: 't',
   percent: (value: string) => `${value}${nbsp}%`,
   noFlag: 'Aucun symbole',
   unknownFlag: 'Symbole inconnu',
-  areaKind: {country: 'pays', historical: 'historique', special: 'spéciale', aggregate: 'agrégat',
-    world: 'monde', unmapped: 'non cartographiée'},
+  areaKind: {
+    country: 'pays',
+    historical: 'historique',
+    special: 'spéciale',
+    aggregate: 'agrégat',
+    world: 'monde',
+    unmapped: 'non cartographiée',
+  },
   stage: {primary: 'primaire', processed: 'transformé'},
   unavailable: 'Indisponible',
   changeUnavailable: 'Variation indisponible',
@@ -137,7 +146,8 @@ export const fr: Messages = {
   exportLegend: (summary: string) => `Légende : ${summary}`,
   exportSource: (vintage: string, accessed: string | null, licence: string, site: string) =>
     `Source : FAO. FAOSTAT (${vintage}). Consulté ${accessed ? `le ${accessed}` : 'à une date non enregistrée'}. ${licence}. Filtré et reconditionné par ${site} ; sans approbation de la FAO.`,
-  exportBoundaries: 'Frontières : Natural Earth ; les frontières et les noms n’impliquent aucune prise de position quant au statut juridique.',
+  exportBoundaries:
+    'Frontières : Natural Earth ; les frontières et les noms n’impliquent aucune prise de position quant au statut juridique.',
   syntheticExport: 'JEU DE TEST SYNTHÉTIQUE. Ces chiffres ne sont pas des statistiques officielles.',
 
   headingChange: 'Variation depuis l’année précédente',
@@ -191,7 +201,8 @@ export const fr: Messages = {
     `${item} · ${year} · ${flow} · ${unit} · régions M49 des Nations Unies et FAOSTAT TM/TCL`,
   loadingRegions: 'Chargement des observations régionales…',
   noRegions: 'Aucune observation régionale bilatérale pour ces filtres.',
-  regionsNote: 'Les parts utilisent les observations bilatérales TM cartographiées. La couverture compare leur somme à celle des totaux TCL disponibles par pays. Les chiffres reposent sur une seule perspective déclarante et excluent les paires d’un pays avec lui-même et les agrégats FAOSTAT.',
+  regionsNote:
+    'Les parts utilisent les observations bilatérales TM cartographiées. La couverture compare leur somme à celle des totaux TCL disponibles par pays. Les chiffres reposent sur une seule perspective déclarante et excluent les paires d’un pays avec lui-même et les agrégats FAOSTAT.',
   reportersIn: 'Déclarants en',
   withinRegion: 'Intrarégional',
   outsideRegion: 'Extrarégional',
@@ -223,8 +234,7 @@ export const fr: Messages = {
   alternativesNote: 'Exportations nationales observées dans FAOSTAT TCL. Le volume exporté ne mesure pas la capacité disponible.',
   noAlternatives: 'Aucun total d’exportations éligible pour ces filtres.',
 
-  foodCaption: (group: string, year: number, unit: string, release: string) =>
-    `${group} · ${year} · ${unit} · FAOSTAT FBS (${release})`,
+  foodCaption: (group: string, year: number, unit: string, release: string) => `${group} · ${year} · ${unit} · FAOSTAT FBS (${release})`,
   foodGroupNote: (group: string, item: string, others: string[]) =>
     `« ${group} » est un groupe de produits des bilans alimentaires FAOSTAT, qui peut réunir plusieurs produits et stades de transformation convertis sur une base commune. Les ratios décrivent l’ensemble du groupe, et pas seulement ${item}.` +
     (others.length ? ` Le même groupe est affiché pour ${others.join(', ')}.` : ''),
@@ -240,11 +250,11 @@ export const fr: Messages = {
   foodElement: 'Élément des bilans alimentaires',
   sourceFlag: 'Symbole de la source',
   foodQuantitiesTable: 'Quantités des bilans alimentaires',
-  foodNote: 'Les deux ratios divisent par la disponibilité apparente lorsqu’elle est positive et que les trois composantes sont non négatives. Les variations de stocks peuvent écarter la disponibilité apparente de la disponibilité intérieure FAOSTAT. Les groupes de produits des bilans alimentaires peuvent inclure des équivalents transformés. Ces ratios mesurent la composition des disponibilités.',
+  foodNote:
+    'Les deux ratios divisent par la disponibilité apparente lorsqu’elle est positive et que les trois composantes sont non négatives. Les variations de stocks peuvent écarter la disponibilité apparente de la disponibilité intérieure FAOSTAT. Les groupes de produits des bilans alimentaires peuvent inclure des équivalents transformés. Ces ratios mesurent la composition des disponibilités.',
   foodFailed: 'Impossible de charger les bilans alimentaires.',
 
-  portfolioCaption: (country: string, year: number, flow: string, unit: string) =>
-    `${country} · ${year} · ${flow} · ${unit} · FAOSTAT TCL`,
+  portfolioCaption: (country: string, year: number, flow: string, unit: string) => `${country} · ${year} · ${flow} · ${unit} · FAOSTAT TCL`,
   loadingPortfolio: 'Chargement des totaux par produit…',
   portfolioFailed: 'Impossible de charger les totaux par produit.',
 
@@ -252,10 +262,13 @@ export const fr: Messages = {
   trendCaption: (country: string, item: string, unit: string) => `${country} · ${item} · ${unit} · FAOSTAT TCL`,
   trendChart: 'Totaux commerciaux annuels, avec des interruptions pour les observations manquantes',
   noSeries: 'Aucune série nationale pour ces filtres.',
-  cagrUnavailable: 'Taux de croissance annuel composé indisponible : il faut une première et une dernière observation positives, sur des années différentes.',
+  cagrUnavailable:
+    'Taux de croissance annuel composé indisponible : il faut une première et une dernière observation positives, sur des années différentes.',
   cagr: (start: number, end: number, rate: string, missing: number) =>
     `Taux de croissance annuel composé ${start}–${end} : ${rate} par an` +
-    (missing ? ` · ${missing} ${missing === 1 ? 'année intermédiaire manquante' : 'années intermédiaires manquantes'} : le taux couvre une lacune` : ''),
+    (missing
+      ? ` · ${missing} ${missing === 1 ? 'année intermédiaire manquante' : 'années intermédiaires manquantes'} : le taux couvre une lacune`
+      : ''),
   yearOnYear: 'Variation annuelle',
   annualFailed: 'Impossible de charger les totaux annuels.',
 

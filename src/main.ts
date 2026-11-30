@@ -13,8 +13,8 @@ const lang = resolveLocale(location.search);
 const t = locales[lang];
 const brand = localisedBranding(branding, lang);
 document.documentElement.lang = t.htmlLang;
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character =>
-  ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[character]!);
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, character => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[character]!);
 // Interface strings are trusted constants, but escaping keeps the template safe if a translation adds markup characters.
 const h = (strings: TemplateStringsArray, ...values: string[]) =>
   strings.reduce((html, part, index) => html + part + (index < values.length ? escapeHtml(values[index]) : ''), '');
@@ -155,9 +155,11 @@ const map = document.querySelector<SVGSVGElement>('#map')!;
 const number = new Intl.NumberFormat(t.locale, {maximumFractionDigits: 2});
 const compact = new Intl.NumberFormat(t.locale, {notation: 'compact', maximumFractionDigits: 2});
 const collator = new Intl.Collator(t.locale);
-const format = (value: number | null | undefined, formatter = number) => value == null ? '—' : formatter.format(value);
-const pct = (value: number | null) => value === null ? '—' : t.percent(format(value));
-const text = (id: string, value: string) => { get(id).textContent = value; };
+const format = (value: number | null | undefined, formatter = number) => (value == null ? '—' : formatter.format(value));
+const pct = (value: number | null) => (value === null ? '—' : t.percent(format(value)));
+const text = (id: string, value: string) => {
+  get(id).textContent = value;
+};
 document.title = brand.siteName;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, value?: string, className?: string) => {
   const node = document.createElement(tag);
@@ -167,12 +169,25 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, value?: string, class
 };
 get('methodology-text').replaceChildren(...[...t.methodology, t.dataLabelsNote].filter(Boolean).map(paragraph => el('p', paragraph)));
 /** Translate data-layer errors; other errors keep their own message. */
-const errorText = (error: unknown) => error instanceof DataError ?
-  error.status === null ? t.unexpectedFormat(error.path) : t.couldNotLoad(error.path, error.status) :
-  error instanceof Error ? error.message : null;
+const errorText = (error: unknown) =>
+  error instanceof DataError
+    ? error.status === null
+      ? t.unexpectedFormat(error.path)
+      : t.couldNotLoad(error.path, error.status)
+    : error instanceof Error
+      ? error.message
+      : null;
 
-type State = {country: string; item: string; year: number; flow: 'i' | 'e'; measure: 'v' | 'q';
-  view: 'flows' | 'totals' | 'change'; partner: string; scale: 'linear' | 'log'};
+type State = {
+  country: string;
+  item: string;
+  year: number;
+  flow: 'i' | 'e';
+  measure: 'v' | 'q';
+  view: 'flows' | 'totals' | 'change';
+  partner: string;
+  scale: 'linear' | 'log';
+};
 type Datum = {code: string; value: number | null; flag: string; note?: string};
 let manifest: Manifest;
 let state: State;
@@ -195,7 +210,7 @@ function setView(view: View) {
 const defaults: State = {country: '59', item: '15', year: 0, flow: 'i', measure: 'v', view: 'flows', partner: '', scale: 'log'};
 const label = (code: string) => manifest.areas[code]?.label ?? code;
 const keyFor = (): Key => `${state.flow}${state.measure}`;
-const unit = () => state.measure === 'v' ? t.unitValue : t.unitQuantity;
+const unit = () => (state.measure === 'v' ? t.unitValue : t.unitQuantity);
 const flowName = () => t.flowName(state.flow);
 /** Query string for a state; the interface language rides along so shared links keep it. */
 function query(next: State, locale: Locale = lang) {
@@ -203,20 +218,34 @@ function query(next: State, locale: Locale = lang) {
   if (locale !== defaultLocale) params.set('lang', locale);
   return `?${params}`;
 }
-const availableYears = (item: string) => [...new Set([...(manifest.years.TM[item] ?? []), ...(manifest.years.TCL[item] ?? [])])].sort((a, b) => b - a);
+const availableYears = (item: string) =>
+  [...new Set([...(manifest.years.TM[item] ?? []), ...(manifest.years.TCL[item] ?? [])])].sort((a, b) => b - a);
 
 function validState(raw: Partial<State>): State {
-  const item = raw.item && Object.hasOwn(manifest.items, raw.item) ? raw.item :
-    Object.hasOwn(manifest.items, defaults.item) ? defaults.item : Object.keys(manifest.items)[0];
+  const item =
+    raw.item && Object.hasOwn(manifest.items, raw.item)
+      ? raw.item
+      : Object.hasOwn(manifest.items, defaults.item)
+        ? defaults.item
+        : Object.keys(manifest.items)[0];
   const years = availableYears(item);
   const latestCommon = manifest.years.TM[item]?.filter(value => manifest.years.TCL[item]?.includes(value)).at(-1);
-  const reporter = raw.country && Object.hasOwn(manifest.areas, raw.country) && ['country', 'historical'].includes(manifest.areas[raw.country].kind)
-    ? raw.country : manifest.reporters[item]?.includes(defaults.country) ? defaults.country :
-      manifest.reporters[item]?.find(code => manifest.areas[code].kind === 'country') ?? defaults.country;
-  return {item, country: reporter, year: raw.year && years.includes(raw.year) ? raw.year : latestCommon ?? years[0],
-    flow: raw.flow === 'e' ? 'e' : 'i', measure: raw.measure === 'q' ? 'q' : 'v',
-    view: raw.view === 'totals' || raw.view === 'change' ? raw.view : 'flows', scale: raw.scale === 'linear' ? 'linear' : 'log',
-    partner: raw.partner && Object.hasOwn(manifest.areas, raw.partner) ? raw.partner : ''};
+  const reporter =
+    raw.country && Object.hasOwn(manifest.areas, raw.country) && ['country', 'historical'].includes(manifest.areas[raw.country].kind)
+      ? raw.country
+      : manifest.reporters[item]?.includes(defaults.country)
+        ? defaults.country
+        : (manifest.reporters[item]?.find(code => manifest.areas[code].kind === 'country') ?? defaults.country);
+  return {
+    item,
+    country: reporter,
+    year: raw.year && years.includes(raw.year) ? raw.year : (latestCommon ?? years[0]),
+    flow: raw.flow === 'e' ? 'e' : 'i',
+    measure: raw.measure === 'q' ? 'q' : 'v',
+    view: raw.view === 'totals' || raw.view === 'change' ? raw.view : 'flows',
+    scale: raw.scale === 'linear' ? 'linear' : 'log',
+    partner: raw.partner && Object.hasOwn(manifest.areas, raw.partner) ? raw.partner : '',
+  };
 }
 
 function fromUrl() {
@@ -268,52 +297,78 @@ function syncControls() {
   commodity.value = commodity.defaultValue = manifest.items[state.item].label;
   country.setCustomValidity('');
   commodity.setCustomValidity('');
-  options(year, availableYears(state.item).map(value => {
-    const both = ['TM', 'TCL'].every(domain => manifest.years[domain as 'TM' | 'TCL'][state.item]?.includes(value));
-    return [String(value), both ? String(value) : t.partialYear(value)];
-  }));
+  options(
+    year,
+    availableYears(state.item).map(value => {
+      const both = ['TM', 'TCL'].every(domain => manifest.years[domain as 'TM' | 'TCL'][state.item]?.includes(value));
+      return [String(value), both ? String(value) : t.partialYear(value)];
+    }),
+  );
   year.value = String(state.year);
   for (const key of ['flow', 'measure', 'view'] as const) {
-    document.querySelectorAll<HTMLButtonElement>(`[data-${key}]`).forEach(button =>
-      button.setAttribute('aria-pressed', String(button.dataset[key] === state[key])));
+    document
+      .querySelectorAll<HTMLButtonElement>(`[data-${key}]`)
+      .forEach(button => button.setAttribute('aria-pressed', String(button.dataset[key] === state[key])));
   }
   get<HTMLAnchorElement>('language').href = query(state, t.switchToLang as Locale);
 }
 
 function tradeData() {
   const key = keyFor();
-  const bilateral: Datum[] = currentPartners.filter(row => row[0] === state.year && row[1] === key)
+  const bilateral: Datum[] = currentPartners
+    .filter(row => row[0] === state.year && row[1] === key)
     .map(([, , code, value, flag]) => ({code, value, flag}));
-  const national: Datum[] = currentTotals.filter(row => row[1] === key)
-    .map(([code, , value, flag, note]) => ({code, value, flag, note}));
+  const national: Datum[] = currentTotals.filter(row => row[1] === key).map(([code, , value, flag, note]) => ({code, value, flag, note}));
   const eligible = (row: Datum) => manifest.areas[row.code]?.kind === 'country';
-  const sorted = (a: Datum, b: Datum) => (b.value ?? -Infinity) - (a.value ?? -Infinity) ||
-    a.code.localeCompare(b.code, 'en-GB', {numeric: true});
-  const ranking = (state.view === 'flows' ? bilateral : national).filter(eligible)
-    .filter(row => row.value !== null).sort(sorted);
+  const sorted = (a: Datum, b: Datum) =>
+    (b.value ?? -Infinity) - (a.value ?? -Infinity) || a.code.localeCompare(b.code, 'en-GB', {numeric: true});
+  const ranking = (state.view === 'flows' ? bilateral : national)
+    .filter(eligible)
+    .filter(row => row.value !== null)
+    .sort(sorted);
   const nationalTotal = national.find(row => row.code === state.country);
-  return {bilateral: bilateral.sort(sorted), national: national.sort(sorted), ranking, nationalTotal,
-    identified: bilateral.filter(eligible)};
+  return {
+    bilateral: bilateral.sort(sorted),
+    national: national.sort(sorted),
+    ranking,
+    nationalTotal,
+    identified: bilateral.filter(eligible),
+  };
 }
 
 function updateMap() {
   if (!world || !loaded || loaded !== state) return;
   const {ranking, national, identified, bilateral} = tradeData();
-  const flows = ranking.slice(0, Number(limit.value)).filter(row => (row.value ?? 0) > 0)
+  const flows = ranking
+    .slice(0, Number(limit.value))
+    .filter(row => (row.value ?? 0) > 0)
     .map(row => ({code: row.code, value: row.value!}));
   const totals = state.view !== 'flows';
   const changeMode = state.view === 'change';
-  const mapNational = new Map(national.filter(row => row.value !== null && manifest.areas[row.code]?.kind === 'country')
-    .flatMap(row => {
-      const previous = previousTotals.find(record => record[0] === row.code && record[1] === keyFor())?.[2];
-      if (changeMode && (previous == null || baselineYear !== state.year - 1)) return [];
-      return [[row.code, changeMode ? row.value! - previous! : row.value!] as [string, number]];
-    }));
+  const mapNational = new Map(
+    national
+      .filter(row => row.value !== null && manifest.areas[row.code]?.kind === 'country')
+      .flatMap(row => {
+        const previous = previousTotals.find(record => record[0] === row.code && record[1] === keyFor())?.[2];
+        if (changeMode && (previous == null || baselineYear !== state.year - 1)) return [];
+        return [[row.code, changeMode ? row.value! - previous! : row.value!] as [string, number]];
+      }),
+  );
   const worldIds = new Set(world.features.map(feature => feature.properties.id));
   const mapped = (code: string) => worldIds.has(manifest.areas[code]?.iso ?? '');
   const rendered = flows.filter(row => row.code !== state.country && mapped(row.code) && mapped(state.country));
-  drawMap(map, {world, areas: manifest.areas, reporter: state.country, partner: state.partner,
-    flows: rendered, national: mapNational, totals, change: changeMode, importing: state.flow === 'i', scale: state.scale, view: mapView,
+  drawMap(map, {
+    world,
+    areas: manifest.areas,
+    reporter: state.country,
+    partner: state.partner,
+    flows: rendered,
+    national: mapNational,
+    totals,
+    change: changeMode,
+    importing: state.flow === 'i',
+    scale: state.scale,
+    view: mapView,
     describe: (code, mode) => {
       const row = (mode === 'bilateral' ? bilateral : national).find(candidate => candidate.code === code);
       const source = mode === 'bilateral' ? 'TM' : 'TCL';
@@ -325,7 +380,9 @@ function updateMap() {
       }
       return `${label(code)} · ${state.year} · ${row?.value == null ? t.unavailable : `${format(row.value)} ${unit()}`} · FAOSTAT ${source}${row ? ' · ' + sourceFlag(source, row.flag) : ''}`;
     },
-    onSelect: code => change({country: code, partner: ''}), onPartner: code => change({partner: code})});
+    onSelect: code => change({country: code, partner: ''}),
+    onPartner: code => change({partner: code}),
+  });
   const legend = get('legend');
   if (changeMode) {
     const steps = el('span', undefined, 'legend-steps');
@@ -336,16 +393,24 @@ function updateMap() {
     });
     const max = Math.max(0, ...[...mapNational.values()].map(Math.abs));
     const half = format(max / 2);
-    const labels = [t.legendDecreaseAbove(half), t.legendDecreaseUpTo(half), t.legendNoChange,
-      t.legendIncreaseUpTo(half), t.legendIncreaseAbove(half)];
-    [...steps.children].forEach((chip, index) => { (chip as HTMLElement).title = `${labels[index]} ${unit()}`; });
+    const labels = [
+      t.legendDecreaseAbove(half),
+      t.legendDecreaseUpTo(half),
+      t.legendNoChange,
+      t.legendIncreaseUpTo(half),
+      t.legendIncreaseAbove(half),
+    ];
+    [...steps.children].forEach((chip, index) => {
+      (chip as HTMLElement).title = `${labels[index]} ${unit()}`;
+    });
     const range = mapNational.size ? t.changeRange(format(max), unit()) : t.noComparable;
     legend.replaceChildren(steps, el('span', range), missingKey());
     legendSummary = t.changeSummary(range);
   } else if (totals) {
     const highest = Math.max(0, ...mapNational.values());
-    const bounds = colours.map((_, index) => state.scale === 'log' ?
-      Math.expm1(Math.log1p(highest) * (index + 1) / 5) : highest * (index + 1) / 5);
+    const bounds = colours.map((_, index) =>
+      state.scale === 'log' ? Math.expm1((Math.log1p(highest) * (index + 1)) / 5) : (highest * (index + 1)) / 5,
+    );
     const steps = el('span', undefined, 'legend-steps');
     colours.forEach((colour, index) => {
       const chip = el('i');
@@ -355,7 +420,10 @@ function updateMap() {
     });
     const scale = el('select');
     scale.setAttribute('aria-label', t.totalsScale);
-    options(scale, [['log', t.logarithmic], ['linear', t.linear]]);
+    options(scale, [
+      ['log', t.logarithmic],
+      ['linear', t.linear],
+    ]);
     scale.value = state.scale;
     scale.addEventListener('change', () => change({scale: scale.value as State['scale']}));
     const range = t.totalsRange(format(highest), unit());
@@ -373,8 +441,13 @@ function updateMap() {
   } else {
     const displayed = rendered.reduce((sum, row) => sum + row.value, 0);
     const denominator = identified.filter(row => row.value !== null);
-    const omitted = denominator.length && denominator.every(row => row.value! >= 0) ?
-      share(displayed, denominator.reduce((sum, row) => sum + row.value!, 0)) : null;
+    const omitted =
+      denominator.length && denominator.every(row => row.value! >= 0)
+        ? share(
+            displayed,
+            denominator.reduce((sum, row) => sum + row.value!, 0),
+          )
+        : null;
     const links = t.mappedLinks(rendered.length, omitted === null ? null : pct(100 - omitted));
     legend.replaceChildren(el('span', '⟶', 'line-key'), el('span', links));
     if (bilateral.length && !mapped(state.country)) legend.append(el('span', t.noReporterGeometry));
@@ -399,8 +472,11 @@ function exportMap() {
   ];
   if (manifest.fixture) notes.unshift(t.syntheticExport);
   const title = `${get('map-heading').textContent} · ${label(state.country)}`;
-  download(`faostat-map-${state.item}-${state.country}-${state.year}-${state.view}.svg`,
-    exportSvg(map, title, get('map-caption').textContent ?? '', notes), 'image/svg+xml;charset=utf-8');
+  download(
+    `faostat-map-${state.item}-${state.country}-${state.year}-${state.view}.svg`,
+    exportSvg(map, title, get('map-caption').textContent ?? '', notes),
+    'image/svg+xml;charset=utf-8',
+  );
 }
 
 function metric(parent: HTMLElement, name: string, value: string, detail?: string) {
@@ -431,8 +507,7 @@ function makeTable(headers: string[], rows: (string | HTMLElement)[][], caption:
   return frame;
 }
 
-const sourceFlag = (domain: 'TM' | 'TCL', flag: string) =>
-  flag ? `${flag} · ${manifest.flags[domain][flag] ?? t.unknownFlag}` : t.noFlag;
+const sourceFlag = (domain: 'TM' | 'TCL', flag: string) => (flag ? `${flag} · ${manifest.flags[domain][flag] ?? t.unknownFlag}` : t.noFlag);
 
 function populate() {
   loaded = state;
@@ -442,22 +517,34 @@ function populate() {
   const nationalValue = (key: Key) => currentTotals.find(row => row[0] === state.country && row[1] === key)?.[2] ?? null;
   const imports = nationalValue(`i${state.measure}`);
   const exports = nationalValue(`e${state.measure}`);
-  const stats = concentration(identified.map(row => row.value), chosen);
+  const stats = concentration(
+    identified.map(row => row.value),
+    chosen,
+  );
   text('map-heading', state.view === 'change' ? t.headingChange : totals ? t.headingTotals : t.headingFlows(flowName()));
-  text('map-caption', `${manifest.items[state.item].label} · ${state.view === 'change' ? `${state.year - 1}–${state.year}` : state.year} · ${unit()} · FAOSTAT ${totals ? 'TCL' : 'TM'}`);
+  text(
+    'map-caption',
+    `${manifest.items[state.item].label} · ${state.view === 'change' ? `${state.year - 1}–${state.year}` : state.year} · ${unit()} · FAOSTAT ${totals ? 'TCL' : 'TM'}`,
+  );
   text('profile-country', label(state.country));
   const stage = manifest.items[state.item].stage;
   text('profile-item', t.profileItem(manifest.items[state.item].label, state.year, t.stage[stage] ?? stage));
   const figure = get('national-figure');
-  figure.replaceChildren(el('span', t.nationalFigure(flowName())), el('strong', format(chosen)),
-    el('small', `${unit()}${nationalTotal ? ' · ' + sourceFlag('TCL', nationalTotal.flag) : t.unavailableSuffix}`));
+  figure.replaceChildren(
+    el('span', t.nationalFigure(flowName())),
+    el('strong', format(chosen)),
+    el('small', `${unit()}${nationalTotal ? ' · ' + sourceFlag('TCL', nationalTotal.flag) : t.unavailableSuffix}`),
+  );
   if (nationalTotal?.note) figure.append(el('small', nationalTotal.note));
   const summary = get('summary');
   summary.replaceChildren();
   metric(summary, t.imports, format(imports, compact));
   metric(summary, t.exports, format(exports, compact));
   metric(summary, t.balance, format(balance(exports, imports), compact));
-  text('ranking-title', totals ? state.flow === 'i' ? t.topImporters : t.topExporters : state.flow === 'i' ? t.topSuppliers : t.topDestinations);
+  text(
+    'ranking-title',
+    totals ? (state.flow === 'i' ? t.topImporters : t.topExporters) : state.flow === 'i' ? t.topSuppliers : t.topDestinations,
+  );
   const leaders = get('leaders');
   leaders.replaceChildren();
   const max = Math.max(1, ranking[0]?.value ?? 0);
@@ -469,9 +556,13 @@ function populate() {
     button.title = `${format(row.value)} ${unit()} · ${sourceFlag(totals ? 'TCL' : 'TM', row.flag)}`;
     const rank = ranking.findIndex(item => item.value === row.value) + 1;
     const bar = el('span', undefined, 'bar');
-    bar.style.width = `${100 * Math.max(0, row.value!) / max}%`;
-    button.append(el('span', String(rank || index + 1), 'rank'), el('span', label(row.code), 'rank-label'),
-      el('span', format(row.value, compact), 'rank-value'), bar);
+    bar.style.width = `${(100 * Math.max(0, row.value!)) / max}%`;
+    button.append(
+      el('span', String(rank || index + 1), 'rank'),
+      el('span', label(row.code), 'rank-label'),
+      el('span', format(row.value, compact), 'rank-value'),
+      bar,
+    );
     button.addEventListener('click', () => change(totals ? {country: row.code, partner: ''} : {partner: row.code}));
     li.append(button);
     leaders.append(li);
@@ -479,39 +570,84 @@ function populate() {
   if (!ranking.length) leaders.append(el('li', t.noRanking, 'empty'));
   const selected = bilateral.find(row => row.code === state.partner);
   renderScenario(identified, chosen);
-  text('partner-detail', !totals && selected ?
-    t.partnerDetail(label(selected.code), format(selected.value), unit(), pct(share(selected.value, chosen)), sourceFlag('TM', selected.flag)) : '');
+  text(
+    'partner-detail',
+    !totals && selected
+      ? t.partnerDetail(
+          label(selected.code),
+          format(selected.value),
+          unit(),
+          pct(share(selected.value, chosen)),
+          sourceFlag('TM', selected.flag),
+        )
+      : '',
+  );
 
   const coverage = get('coverage');
   coverage.replaceChildren();
-  metric(coverage, t.knownCoverage, pct(stats.coverage), stats.coverage !== null && stats.coverage > 100 ? t.coverageExceeds : t.coverageDetail);
+  metric(
+    coverage,
+    t.knownCoverage,
+    pct(stats.coverage),
+    stats.coverage !== null && stats.coverage > 100 ? t.coverageExceeds : t.coverageDetail,
+  );
   metric(coverage, t.topThree, pct(stats.topThree), t.topThreeDetail);
   metric(coverage, t.hhi, stats.hhi === null ? '—' : format(stats.hhi, hhiFormat), t.hhiDetail);
-  const special = bilateral.filter(row => ['historical', 'special'].includes(manifest.areas[row.code]?.kind))
+  const special = bilateral
+    .filter(row => ['historical', 'special'].includes(manifest.areas[row.code]?.kind))
     .filter(row => row.value !== null);
-  metric(coverage, t.specialPartners, special.length ? format(special.reduce((sum, row) => sum + row.value!, 0)) + ' ' + unit() : '—', t.specialDetail);
+  metric(
+    coverage,
+    t.specialPartners,
+    special.length ? format(special.reduce((sum, row) => sum + row.value!, 0)) + ' ' + unit() : '—',
+    t.specialDetail,
+  );
   const aggregate = national.find(row => row.code === '5000');
-  if (totals) metric(coverage, t.worldTotal, format(aggregate?.value) + ' ' + unit(), aggregate ? sourceFlag('TCL', aggregate.flag) : t.unavailable);
+  if (totals)
+    metric(coverage, t.worldTotal, format(aggregate?.value) + ' ' + unit(), aggregate ? sourceFlag('TCL', aggregate.flag) : t.unavailable);
 
   const data = totals ? national : bilateral;
   text('table-caption', t.tableCaption(data.length, ranking.length, unit(), state.year, totals ? 'TCL' : 'TM'));
   const table = get('table');
   if (!data.length) table.replaceChildren(el('p', t.noObservations, 'empty'));
-  else table.replaceChildren(makeTable([totals ? t.reportingArea : t.tradingPartner, t.areaType, t.observation(unit()), t.nationalShare, t.faostatFlag, t.matchedUnitValue, ...(totals ? [t.sourceNote] : []),
-    ...(state.view === 'change' ? [t.previousYear, t.previousFlag, t.change] : [])],
-    data.map(row => {
-      const action = el('button', label(row.code), 'text-button');
-      action.type = 'button';
-      action.addEventListener('click', () => change(totals ? {country: row.code, partner: ''} : {partner: row.code}));
-      const kind = manifest.areas[row.code]?.kind ?? 'unmapped';
-      const prior = state.view === 'change' && baselineYear === state.year - 1 ?
-        previousTotals.find(record => record[0] === row.code && record[1] === keyFor()) : undefined;
-      return [totals && !['country', 'historical'].includes(kind) ? label(row.code) : action, t.areaKind[kind] ?? kind, format(row.value),
-        totals || kind !== 'country' ? '—' : pct(share(row.value, chosen)), sourceFlag(totals ? 'TCL' : 'TM', row.flag),
-        observedUnitValue(row.code, totals), ...(totals ? [row.note ?? ''] : []),
-        ...(state.view === 'change' ? [format(prior?.[2]), prior ? sourceFlag('TCL', prior[3]) : t.unavailable,
-          format(balance(row.value, prior?.[2] ?? null))] : [])];
-    }), t.tradeObservations));
+  else
+    table.replaceChildren(
+      makeTable(
+        [
+          totals ? t.reportingArea : t.tradingPartner,
+          t.areaType,
+          t.observation(unit()),
+          t.nationalShare,
+          t.faostatFlag,
+          t.matchedUnitValue,
+          ...(totals ? [t.sourceNote] : []),
+          ...(state.view === 'change' ? [t.previousYear, t.previousFlag, t.change] : []),
+        ],
+        data.map(row => {
+          const action = el('button', label(row.code), 'text-button');
+          action.type = 'button';
+          action.addEventListener('click', () => change(totals ? {country: row.code, partner: ''} : {partner: row.code}));
+          const kind = manifest.areas[row.code]?.kind ?? 'unmapped';
+          const prior =
+            state.view === 'change' && baselineYear === state.year - 1
+              ? previousTotals.find(record => record[0] === row.code && record[1] === keyFor())
+              : undefined;
+          return [
+            totals && !['country', 'historical'].includes(kind) ? label(row.code) : action,
+            t.areaKind[kind] ?? kind,
+            format(row.value),
+            totals || kind !== 'country' ? '—' : pct(share(row.value, chosen)),
+            sourceFlag(totals ? 'TCL' : 'TM', row.flag),
+            observedUnitValue(row.code, totals),
+            ...(totals ? [row.note ?? ''] : []),
+            ...(state.view === 'change'
+              ? [format(prior?.[2]), prior ? sourceFlag('TCL', prior[3]) : t.unavailable, format(balance(row.value, prior?.[2] ?? null))]
+              : []),
+          ];
+        }),
+        t.tradeObservations,
+      ),
+    );
   get<HTMLButtonElement>('csv').disabled = !data.length;
   populateComparison();
   updateMap();
@@ -553,16 +689,26 @@ function populateComparison() {
   const maximum = Math.max(1, ...rows.map(row => row.comparison ?? 0));
   const body = get('comparison-data');
   text('comparison-caption', t.comparisonCaption(manifest.items[state.item].label, state.year, unit()));
-  body.replaceChildren(makeTable([t.reporter, t.imports, t.exports, t.balance, t.relative(flowName()), t.importExportFlags],
-    rows.map(({code, comparison, imports, exports, totals}) => {
-      const bar = el('meter');
-      bar.max = maximum;
-      bar.value = Math.max(0, comparison ?? 0);
-      bar.setAttribute('aria-label', t.meterLabel(label(code), flowName()));
-      return [label(code), format(imports), format(exports), format(balance(exports, imports)),
-        comparison !== null && comparison >= 0 ? bar : '—',
-        totals.map(row => row ? sourceFlag('TCL', row[3]) : t.unavailable).join(' / ')];
-    }), t.compareTotals));
+  body.replaceChildren(
+    makeTable(
+      [t.reporter, t.imports, t.exports, t.balance, t.relative(flowName()), t.importExportFlags],
+      rows.map(({code, comparison, imports, exports, totals}) => {
+        const bar = el('meter');
+        bar.max = maximum;
+        bar.value = Math.max(0, comparison ?? 0);
+        bar.setAttribute('aria-label', t.meterLabel(label(code), flowName()));
+        return [
+          label(code),
+          format(imports),
+          format(exports),
+          format(balance(exports, imports)),
+          comparison !== null && comparison >= 0 ? bar : '—',
+          totals.map(row => (row ? sourceFlag('TCL', row[3]) : t.unavailable)).join(' / '),
+        ];
+      }),
+      t.compareTotals,
+    ),
+  );
 }
 
 async function renderRegions(snapshot: State, signal: AbortSignal) {
@@ -575,8 +721,9 @@ async function renderRegions(snapshot: State, signal: AbortSignal) {
   text('regions-caption', t.regionsCaption(manifest.items[snapshot.item].label, snapshot.year, flowName(), unitLabel));
   const body = get('region-data');
   body.replaceChildren(el('p', t.loadingRegions));
-  const group = regions.years[snapshot.item]?.includes(snapshot.year) ?
-    await read(`data/regions/${snapshot.item}/${snapshot.year}.json`, regionsValid, signal) : null;
+  const group = regions.years[snapshot.item]?.includes(snapshot.year)
+    ? await read(`data/regions/${snapshot.item}/${snapshot.year}.json`, regionsValid, signal)
+    : null;
   if (signal.aborted || snapshot !== state) return;
   body.replaceChildren();
   const flows = group?.flows.filter(row => row[0] === key) ?? [];
@@ -593,17 +740,37 @@ async function renderRegions(snapshot: State, signal: AbortSignal) {
     const total = observed.length ? observed.reduce((sum, row) => sum + row[3], 0) : null;
     const national = group.summaries.find(row => row[0] === key && row[1] === region);
     const eligible = observed.every(row => row[3] >= 0);
-    return [name, format(within), format(outsideSum), pct(eligible ? share(within, total) : null),
-      pct(eligible ? share(outsideSum, total) : null), pct(share(total, national?.[2] ?? null)),
-      format(national?.[3])];
+    return [
+      name,
+      format(within),
+      format(outsideSum),
+      pct(eligible ? share(within, total) : null),
+      pct(eligible ? share(outsideSum, total) : null),
+      pct(share(total, national?.[2] ?? null)),
+      format(national?.[3]),
+    ];
   });
   const notes = el('p', t.regionsNote);
-  body.append(makeTable([t.reportersIn, t.withinRegion, t.outsideRegion, t.withinShare, t.outsideShare, t.regionCoverage, t.tmReporters],
-    rows, t.regionalShares), notes);
+  body.append(
+    makeTable(
+      [t.reportersIn, t.withinRegion, t.outsideRegion, t.withinShare, t.outsideShare, t.regionCoverage, t.tmReporters],
+      rows,
+      t.regionalShares,
+    ),
+    notes,
+  );
   const matrix = el('details');
-  matrix.append(el('summary', t.partnerRegions),
-    makeTable([t.reportingRegion, ...regionNames.map(([, name]) => name)], regionNames.map(([region, name]) =>
-      [name, ...regionNames.map(([partner]) => format(flows.find(row => row[1] === region && row[2] === partner)?.[3]))]), t.regionalMatrix));
+  matrix.append(
+    el('summary', t.partnerRegions),
+    makeTable(
+      [t.reportingRegion, ...regionNames.map(([, name]) => name)],
+      regionNames.map(([region, name]) => [
+        name,
+        ...regionNames.map(([partner]) => format(flows.find(row => row[1] === region && row[2] === partner)?.[3])),
+      ]),
+      t.regionalMatrix,
+    ),
+  );
   body.append(matrix);
 }
 
@@ -620,16 +787,27 @@ async function renderMirror(snapshot: State, signal: AbortSignal) {
   body.replaceChildren(el('p', t.loadingCounterpart));
   const mirrorKey = `${snapshot.flow === 'i' ? 'e' : 'i'}${snapshot.measure}`;
   const counterpart = manifest.reporters[snapshot.item]?.includes(partner)
-    ? await read(`data/partners/${snapshot.item}/${partner}.json`, partnersValid, signal) : [];
+    ? await read(`data/partners/${snapshot.item}/${partner}.json`, partnersValid, signal)
+    : [];
   if (signal.aborted || snapshot !== state) return;
   const opposite = counterpart.find(row => row[0] === snapshot.year && row[1] === mirrorKey && row[2] === snapshot.country);
   const imported = snapshot.flow === 'i' ? chosen : opposite;
   const exported = snapshot.flow === 'e' ? chosen : opposite;
   const difference = mirrorDiscrepancy(exported?.[3] ?? null, imported?.[3] ?? null);
-  body.replaceChildren(makeTable([t.importerDeclaration, t.exporterDeclaration, t.absoluteDifference, t.relativeDifference],
-    [[imported ? `${format(imported[3])} · ${sourceFlag('TM', imported[4])}` : t.unavailable,
-      exported ? `${format(exported[3])} · ${sourceFlag('TM', exported[4])}` : t.unavailable,
-      format(difference.absolute), pct(difference.relative)]], t.mirrorDeclarations));
+  body.replaceChildren(
+    makeTable(
+      [t.importerDeclaration, t.exporterDeclaration, t.absoluteDifference, t.relativeDifference],
+      [
+        [
+          imported ? `${format(imported[3])} · ${sourceFlag('TM', imported[4])}` : t.unavailable,
+          exported ? `${format(exported[3])} · ${sourceFlag('TM', exported[4])}` : t.unavailable,
+          format(difference.absolute),
+          pct(difference.relative),
+        ],
+      ],
+      t.mirrorDeclarations,
+    ),
+  );
 }
 
 function renderScenario(identified: Datum[], total: number | null) {
@@ -639,7 +817,10 @@ function renderScenario(identified: Datum[], total: number | null) {
   if (panel.hidden) return;
   const selected = get<HTMLSelectElement>('scenario-partner');
   const previous = selected.value;
-  options(selected, candidates.map(row => [row.code, label(row.code)]));
+  options(
+    selected,
+    candidates.map(row => [row.code, label(row.code)]),
+  );
   if (candidates.some(row => row.code === state.partner)) selected.value = state.partner;
   else if (candidates.some(row => row.code === previous)) selected.value = previous;
   const slider = get<HTMLInputElement>('scenario-reduction');
@@ -651,13 +832,24 @@ function renderScenario(identified: Datum[], total: number | null) {
     box.replaceChildren();
     metric(box, t.directLoss, format(result.amount) + ' ' + unit(), row ? sourceFlag('TM', row.flag) : undefined);
     metric(box, t.nationalImportShare, pct(result.share), t.tclDenominator);
-    const alternatives = currentTotals.filter(record => record[1] === `e${state.measure}` &&
-      record[0] !== selected.value && record[0] !== state.country && manifest.areas[record[0]]?.kind === 'country' &&
-      record[2] !== null && record[2] >= 0).sort((a, b) => b[2]! - a[2]! || a[0].localeCompare(b[0])).slice(0, 5);
-    const candidateTable = makeTable([t.reporter, t.observedExports(unit()), t.faostatFlag],
-      alternatives.map(([code, , value, flag]) => [label(code), format(value), sourceFlag('TCL', flag)]), t.alternativeExporters);
-    get('alternative-data').replaceChildren(el('p', t.alternativesNote),
-      alternatives.length ? candidateTable : el('p', t.noAlternatives));
+    const alternatives = currentTotals
+      .filter(
+        record =>
+          record[1] === `e${state.measure}` &&
+          record[0] !== selected.value &&
+          record[0] !== state.country &&
+          manifest.areas[record[0]]?.kind === 'country' &&
+          record[2] !== null &&
+          record[2] >= 0,
+      )
+      .sort((a, b) => b[2]! - a[2]! || a[0].localeCompare(b[0]))
+      .slice(0, 5);
+    const candidateTable = makeTable(
+      [t.reporter, t.observedExports(unit()), t.faostatFlag],
+      alternatives.map(([code, , value, flag]) => [label(code), format(value), sourceFlag('TCL', flag)]),
+      t.alternativeExporters,
+    );
+    get('alternative-data').replaceChildren(el('p', t.alternativesNote), alternatives.length ? candidateTable : el('p', t.noAlternatives));
   };
   selected.onchange = slider.oninput = update;
   update();
@@ -672,13 +864,15 @@ async function renderFoodBalances(snapshot: State, signal: AbortSignal) {
   text('food-caption', t.foodCaption(product.label, snapshot.year, food.unit, manifest.sources.FBS?.release.slice(0, 10) ?? '—'));
   const body = get('food-data');
   body.replaceChildren(el('p', t.loadingFood));
-  const all = food.years[product.code]?.includes(snapshot.year) ?
-    await read(`data/food-balances/${product.code}/${snapshot.year}.json`, foodValid, signal) : {};
+  const all = food.years[product.code]?.includes(snapshot.year)
+    ? await read(`data/food-balances/${product.code}/${snapshot.year}.json`, foodValid, signal)
+    : {};
   if (signal.aborted || snapshot !== state) return;
   const row = all[snapshot.country];
   // Several traded forms (such as paddy and milled rice) can share one Food Balances group.
-  const sharing = Object.entries(food.products).filter(([code, other]) =>
-    code !== snapshot.item && other.code === product.code && manifest.items[code]).map(([code]) => manifest.items[code].label);
+  const sharing = Object.entries(food.products)
+    .filter(([code, other]) => code !== snapshot.item && other.code === product.code && manifest.items[code])
+    .map(([code]) => manifest.items[code].label);
   body.replaceChildren(el('p', t.foodGroupNote(product.label, manifest.items[snapshot.item].label, sharing), 'food-note'));
   if (!row) {
     body.append(el('p', t.noFood));
@@ -695,8 +889,7 @@ async function renderFoodBalances(snapshot: State, signal: AbortSignal) {
   const fields = ['P', 'M', 'X', 'S', 'V'] as const;
   const amounts = fields.map(key => [t.foodElements[key], format(row[key]?.[0]), food.flags[row[key]?.[1] ?? ''] ?? '—']);
   amounts.push([t.apparentSupply, format(supply), t.calculated]);
-  details.append(makeTable([t.foodElement, food.unit, t.sourceFlag], amounts, t.foodQuantitiesTable),
-    el('p', t.foodNote));
+  details.append(makeTable([t.foodElement, food.unit, t.sourceFlag], amounts, t.foodQuantitiesTable), el('p', t.foodNote));
   body.append(details);
 }
 
@@ -707,19 +900,27 @@ async function renderPortfolio(snapshot: State, signal: AbortSignal) {
   const body = get('portfolio-data');
   text('portfolio-caption', t.portfolioCaption(label(snapshot.country), snapshot.year, flowName(), unit()));
   body.replaceChildren(el('p', t.loadingPortfolio));
-  const items = await Promise.all(Object.entries(manifest.items).map(async ([code, item]) => {
-    const totals = await getTotals(code, snapshot.year, signal);
-    const row = totals.find(row => row[0] === snapshot.country && row[1] === measure);
-    return {code, item: item.label, value: row?.[2] ?? null, flag: row?.[3] ?? ''};
-  }));
+  const items = await Promise.all(
+    Object.entries(manifest.items).map(async ([code, item]) => {
+      const totals = await getTotals(code, snapshot.year, signal);
+      const row = totals.find(row => row[0] === snapshot.country && row[1] === measure);
+      return {code, item: item.label, value: row?.[2] ?? null, flag: row?.[3] ?? ''};
+    }),
+  );
   if (signal.aborted || snapshot !== state) return;
   items.sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity) || collator.compare(a.item, b.item));
-  body.replaceChildren(makeTable([t.commodity, unit(), t.faostatFlag], items.map(item => {
-    const button = el('button', item.item, 'text-button');
-    button.type = 'button';
-    button.addEventListener('click', () => change({item: item.code, partner: ''}));
-    return [button, format(item.value), sourceFlag('TCL', item.flag)];
-  }), t.pilotPortfolio));
+  body.replaceChildren(
+    makeTable(
+      [t.commodity, unit(), t.faostatFlag],
+      items.map(item => {
+        const button = el('button', item.item, 'text-button');
+        button.type = 'button';
+        button.addEventListener('click', () => change({item: item.code, partner: ''}));
+        return [button, format(item.value), sourceFlag('TCL', item.flag)];
+      }),
+      t.pilotPortfolio,
+    ),
+  );
 }
 
 async function getTotals(item: string, period: number, signal: AbortSignal) {
@@ -737,7 +938,8 @@ async function renderTrend(snapshot: State, signal: AbortSignal) {
   const periods = Array.from({length: years[0] - years.at(-1)! + 1}, (_, index) => years.at(-1)! + index);
   const key = keyFor();
   const rows = manifest.nationalReporters[snapshot.item]?.includes(snapshot.country)
-    ? await read(`data/history/${snapshot.item}/${snapshot.country}.json`, partnersValid, signal) : [];
+    ? await read(`data/history/${snapshot.item}/${snapshot.country}.json`, partnersValid, signal)
+    : [];
   const byPeriod = new Map(rows.filter(row => row[1] === key).map(row => [row[0], row]));
   const partnerYears = new Map<number, (number | null)[]>();
   for (const [period, rowKey, partner, value] of currentPartners) {
@@ -753,15 +955,15 @@ async function renderTrend(snapshot: State, signal: AbortSignal) {
     return {period, value, flag: row?.[4] ?? '', ...stats};
   });
   if (signal.aborted || snapshot !== state) return;
-  const values = observations.flatMap(row => row.value === null ? [] : [row.value]);
+  const values = observations.flatMap(row => (row.value === null ? [] : [row.value]));
   if (!values.length) {
     trend.replaceChildren(el('p', t.noSeries));
     return;
   }
   const low = Math.min(0, ...values);
   const high = Math.max(0, ...values);
-  const x = (index: number) => 58 + index * 492 / Math.max(1, periods.length - 1);
-  const y = (value: number) => 115 - 91 * (value - low) / (high - low || 1);
+  const x = (index: number) => 58 + (index * 492) / Math.max(1, periods.length - 1);
+  const y = (value: number) => 115 - (91 * (value - low)) / (high - low || 1);
   const chart = svg('svg', {viewBox: '0 0 572 146', role: 'img', 'aria-label': t.trendChart});
   for (const value of new Set([low, (low + high) / 2, high])) {
     chart.append(svg('line', {x1: 58, x2: 550, y1: y(value), y2: y(value), class: 'chart-grid'}));
@@ -777,7 +979,8 @@ async function renderTrend(snapshot: State, signal: AbortSignal) {
       chart.append(tick);
     }
     if (value !== null) {
-      if (previous !== null) chart.append(svg('line', {x1: x(index - 1), y1: y(previous), x2: x(index), y2: y(value), class: 'trend-line'}));
+      if (previous !== null)
+        chart.append(svg('line', {x1: x(index - 1), y1: y(previous), x2: x(index), y2: y(value), class: 'trend-line'}));
       const dot = svg('circle', {cx: x(index), cy: y(value), r: period === snapshot.year ? 5 : 3, class: 'trend-dot'});
       const title = svg('title');
       title.textContent = `${period} · ${format(value)} ${unit()} · ${sourceFlag('TCL', flag)}`;
@@ -788,12 +991,26 @@ async function renderTrend(snapshot: State, signal: AbortSignal) {
   });
   trend.replaceChildren(chart);
   const growthSummary = seriesGrowth(observations);
-  text('trend-summary', growthSummary.rate === null || growthSummary.start === null || growthSummary.end === null ? t.cagrUnavailable :
-    t.cagr(growthSummary.start, growthSummary.end, pct(growthSummary.rate), growthSummary.missing));
-  get('trend-table').replaceChildren(makeTable([t.year, unit(), t.faostatFlag, t.yearOnYear, t.knownCoverage, t.hhi],
-    observations.map(({period, value, flag, coverage, hhi}, index) =>
-      [String(period), format(value), sourceFlag('TCL', flag), pct(growth(value, observations[index - 1]?.value ?? null)),
-        pct(coverage), hhi === null ? '—' : format(hhi, hhiFormat)]), t.annualValues));
+  text(
+    'trend-summary',
+    growthSummary.rate === null || growthSummary.start === null || growthSummary.end === null
+      ? t.cagrUnavailable
+      : t.cagr(growthSummary.start, growthSummary.end, pct(growthSummary.rate), growthSummary.missing),
+  );
+  get('trend-table').replaceChildren(
+    makeTable(
+      [t.year, unit(), t.faostatFlag, t.yearOnYear, t.knownCoverage, t.hhi],
+      observations.map(({period, value, flag, coverage, hhi}, index) => [
+        String(period),
+        format(value),
+        sourceFlag('TCL', flag),
+        pct(growth(value, observations[index - 1]?.value ?? null)),
+        pct(coverage),
+        hhi === null ? '—' : format(hhi, hhiFormat),
+      ]),
+      t.annualValues,
+    ),
+  );
 }
 
 async function render() {
@@ -816,8 +1033,11 @@ async function render() {
     if (needsLoad || needsBaseline) {
       const [totals, partners, earlier] = await Promise.all([
         needsLoad ? getTotals(snapshot.item, snapshot.year, signal) : currentTotals,
-        needsLoad ? (manifest.reporters[snapshot.item]?.includes(snapshot.country)
-          ? read(`data/partners/${snapshot.item}/${snapshot.country}.json`, partnersValid, signal) : []) : currentPartners,
+        needsLoad
+          ? manifest.reporters[snapshot.item]?.includes(snapshot.country)
+            ? read(`data/partners/${snapshot.item}/${snapshot.country}.json`, partnersValid, signal)
+            : []
+          : currentPartners,
         needsBaseline ? getTotals(snapshot.item, snapshot.year - 1, signal) : previousTotals,
       ]);
       if (signal.aborted) return;
@@ -828,8 +1048,7 @@ async function render() {
       else if (needsLoad) baselineYear = undefined;
     }
     populate();
-    text('status', manifest.fixture ? t.syntheticStatus :
-      `${manifest.items[state.item].label} · ${state.year} · ${label(state.country)}`);
+    text('status', manifest.fixture ? t.syntheticStatus : `${manifest.items[state.item].label} · ${state.year} · ${label(state.country)}`);
     get('explorer').classList.remove('loading');
     get('explorer').removeAttribute('aria-busy');
     void renderRegions(snapshot, signal).catch(() => {
@@ -859,23 +1078,57 @@ function exportData() {
   if (loaded !== state) return;
   const totals = state.view !== 'flows';
   const {national, bilateral} = tradeData();
-  const rows: (string | number | null)[][] = [['source', 'release', 'year', 'item_code', 'item', 'direction',
-    'reporter_code', 'reporter', 'partner_code', 'partner', 'area_type', 'value', 'unit', 'flag', 'note']];
+  const rows: (string | number | null)[][] = [
+    [
+      'source',
+      'release',
+      'year',
+      'item_code',
+      'item',
+      'direction',
+      'reporter_code',
+      'reporter',
+      'partner_code',
+      'partner',
+      'area_type',
+      'value',
+      'unit',
+      'flag',
+      'note',
+    ],
+  ];
   if (state.view === 'change') rows[0].push('baseline_year', 'baseline_value', 'baseline_flag', 'change');
   for (const row of totals ? national : bilateral) {
     const domain = totals ? 'TCL' : 'TM';
     const reporter = totals ? row.code : state.country;
-    const record = [`FAOSTAT ${domain}`, manifest.sources[domain].release, state.year, state.item,
-      manifest.items[state.item].label, state.flow === 'i' ? 'imports' : 'exports', reporter, label(reporter), totals ? '' : row.code,
-      totals ? '' : label(row.code), manifest.areas[row.code]?.kind ?? 'unmapped', row.value, state.measure === 'v' ? '1000 USD' : 't', row.flag, row.note ?? ''];
+    const record = [
+      `FAOSTAT ${domain}`,
+      manifest.sources[domain].release,
+      state.year,
+      state.item,
+      manifest.items[state.item].label,
+      state.flow === 'i' ? 'imports' : 'exports',
+      reporter,
+      label(reporter),
+      totals ? '' : row.code,
+      totals ? '' : label(row.code),
+      manifest.areas[row.code]?.kind ?? 'unmapped',
+      row.value,
+      state.measure === 'v' ? '1000 USD' : 't',
+      row.flag,
+      row.note ?? '',
+    ];
     if (state.view === 'change') {
       const baseline = previousTotals.find(total => total[0] === row.code && total[1] === keyFor());
       record.push(state.year - 1, baseline?.[2] ?? null, baseline?.[3] ?? '', balance(row.value, baseline?.[2] ?? null));
     }
     rows.push(record);
   }
-  download(`faostat-${state.item}-${state.year}-${state.view}.csv`,
-    '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
+  download(
+    `faostat-${state.item}-${state.year}-${state.view}.csv`,
+    '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n',
+    'text/csv;charset=utf-8',
+  );
 }
 
 function stopAnimation() {
@@ -912,7 +1165,9 @@ function toggleAnimation() {
 function wireUp() {
   wireUpDone = true;
   get('animate-year').addEventListener('click', toggleAnimation);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stopAnimation(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopAnimation();
+  });
   get('regions').addEventListener('toggle', () => {
     if (!active || loaded !== state) return;
     const signal = active.signal;
@@ -925,8 +1180,9 @@ function wireUp() {
   document.querySelector('form')?.addEventListener('submit', event => event.preventDefault());
   year.addEventListener('change', () => change({year: Number(year.value), partner: ''}));
   for (const key of ['flow', 'measure', 'view'] as const) {
-    document.querySelectorAll<HTMLButtonElement>(`[data-${key}]`).forEach(button =>
-      button.addEventListener('click', () => change({[key]: button.dataset[key]})));
+    document
+      .querySelectorAll<HTMLButtonElement>(`[data-${key}]`)
+      .forEach(button => button.addEventListener('click', () => change({[key]: button.dataset[key]})));
   }
   for (const id of compareIds) {
     const select = get<HTMLSelectElement>(id);
@@ -942,7 +1198,9 @@ function wireUp() {
       });
     }
   });
-  limit.addEventListener('change', () => { if (loaded === state) populate(); });
+  limit.addEventListener('change', () => {
+    if (loaded === state) populate();
+  });
   get('reset').addEventListener('click', () => {
     setView(initialView());
     change(defaults);
@@ -964,8 +1222,9 @@ function wireUp() {
   get('zoom-out').addEventListener('click', () => setView(zoomAt(mapView, 1 / 1.3)));
   get('map-reset').addEventListener('click', () => setView(initialView()));
   const pans: Record<string, [number, number]> = {up: [0, 55], left: [55, 0], down: [0, -55], right: [-55, 0]};
-  document.querySelectorAll<HTMLButtonElement>('[data-pan]').forEach(button => button.addEventListener('click', () =>
-    setView(panBy(mapView, ...pans[button.dataset.pan!]))));
+  document
+    .querySelectorAll<HTMLButtonElement>('[data-pan]')
+    .forEach(button => button.addEventListener('click', () => setView(panBy(mapView, ...pans[button.dataset.pan!]))));
   attachNavigation(map, {get: () => mapView, set: setView});
   get('csv').addEventListener('click', exportData);
   get('map-svg').addEventListener('click', exportMap);
@@ -973,29 +1232,46 @@ function wireUp() {
     if (loaded !== state) return;
     const {identified, nationalTotal} = tradeData();
     const total = nationalTotal?.value ?? null;
-    const stats = concentration(identified.map(row => row.value), total);
+    const stats = concentration(
+      identified.map(row => row.value),
+      total,
+    );
     const name = manifest.items[state.item].label;
-    const totals = (direction: 'i' | 'e') => currentTotals.find(row => row[0] === state.country && row[1] === `${direction}${state.measure}`);
+    const totals = (direction: 'i' | 'e') =>
+      currentTotals.find(row => row[0] === state.country && row[1] === `${direction}${state.measure}`);
     const imports = totals('i');
     const exports = totals('e');
     const ranked = identified.filter(row => row.value !== null).slice(0, 10);
-    const lines = [`${label(state.country)} — ${name} — ${state.year}`, '',
+    const lines = [
+      `${label(state.country)} — ${name} — ${state.year}`,
+      '',
       t.briefImports(format(imports?.[2]), unit(), sourceFlag('TCL', imports?.[3] ?? '')),
       t.briefExports(format(exports?.[2]), unit(), sourceFlag('TCL', exports?.[3] ?? '')),
       t.briefBalance(format(balance(exports?.[2] ?? null, imports?.[2] ?? null)), unit()),
       t.briefCoverage(flowName(), pct(stats.coverage)),
-      t.briefHhi(stats.hhi === null ? null : format(stats.hhi, hhiFormat)), '',
+      t.briefHhi(stats.hhi === null ? null : format(stats.hhi, hhiFormat)),
+      '',
       t.briefPartners(flowName()),
-      ...ranked.map(row => t.briefPartner(label(row.code), format(row.value), unit(), pct(share(row.value, total)), sourceFlag('TM', row.flag))),
-      ...(ranked.length ? [] : [t.briefNoPartners]), '',
+      ...ranked.map(row =>
+        t.briefPartner(label(row.code), format(row.value), unit(), pct(share(row.value, total)), sourceFlag('TM', row.flag)),
+      ),
+      ...(ranked.length ? [] : [t.briefNoPartners]),
+      '',
       t.briefSources(manifest.sources.TM.release, manifest.sources.TCL.release),
       t.briefRetrieved(manifest.retrieved, manifest.licence),
-      t.briefCaveat, location.href];
+      t.briefCaveat,
+      location.href,
+    ];
     download(`country-brief-${state.country}-${state.item}-${state.year}.txt`, lines.join('\n'), 'text/plain;charset=utf-8');
   });
-  get('metadata').addEventListener('click', () => download('faostat-metadata.json',
-    JSON.stringify({...manifest, selection: state, unit: unit()}, null, 2), 'application/json'));
-  window.addEventListener('popstate', () => { stopAnimation(); state = fromUrl(); void render(); });
+  get('metadata').addEventListener('click', () =>
+    download('faostat-metadata.json', JSON.stringify({...manifest, selection: state, unit: unit()}, null, 2), 'application/json'),
+  );
+  window.addEventListener('popstate', () => {
+    stopAnimation();
+    state = fromUrl();
+    void render();
+  });
 }
 
 async function initMap() {
@@ -1013,14 +1289,30 @@ async function init() {
   try {
     manifest = await read('data/manifest.json', manifestValid);
     state = fromUrl();
-    countryOptions = Object.entries(manifest.areas).filter(([, area]) => ['country', 'historical'].includes(area.kind))
-      .map(([code, area]): [string, string] => [code, area.label]).sort((a, b) => collator.compare(a[1], b[1]));
-    itemOptions = Object.entries(manifest.items).map(([code, item]): [string, string] => [code, item.label])
+    countryOptions = Object.entries(manifest.areas)
+      .filter(([, area]) => ['country', 'historical'].includes(area.kind))
+      .map(([code, area]): [string, string] => [code, area.label])
       .sort((a, b) => collator.compare(a[1], b[1]));
-    options(get('countries'), countryOptions.map(([, name]) => [name, name]));
-    options(get('commodities'), itemOptions.map(([, name]) => [name, name]));
-    text('vintage', t.vintage(manifest.sources.TM.release.slice(0, 10), manifest.sources.TCL.release.slice(0, 10),
-      manifest.retrieved?.slice(0, 10) ?? null, manifest.licence));
+    itemOptions = Object.entries(manifest.items)
+      .map(([code, item]): [string, string] => [code, item.label])
+      .sort((a, b) => collator.compare(a[1], b[1]));
+    options(
+      get('countries'),
+      countryOptions.map(([, name]) => [name, name]),
+    );
+    options(
+      get('commodities'),
+      itemOptions.map(([, name]) => [name, name]),
+    );
+    text(
+      'vintage',
+      t.vintage(
+        manifest.sources.TM.release.slice(0, 10),
+        manifest.sources.TCL.release.slice(0, 10),
+        manifest.retrieved?.slice(0, 10) ?? null,
+        manifest.licence,
+      ),
+    );
     if (!wireUpDone) wireUp();
     void initMap();
     await render();
@@ -1031,6 +1323,10 @@ async function init() {
   }
 }
 
-get('retry').addEventListener('click', () => { void (manifest ? render() : init()); });
-get('retry-map').addEventListener('click', () => { void initMap(); });
+get('retry').addEventListener('click', () => {
+  void (manifest ? render() : init());
+});
+get('retry-map').addEventListener('click', () => {
+  void initMap();
+});
 void init();

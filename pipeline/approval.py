@@ -1,7 +1,8 @@
 """Require an explicitly reviewed source pair before Pages publication."""
+
 import argparse
-from hashlib import file_digest
 import json
+from hashlib import file_digest
 from pathlib import Path
 
 from pipeline.__main__ import catalogue_entries
@@ -17,7 +18,10 @@ def check(raw, approved_file):
         with (raw / f"{code}.zip").open("rb") as stream:
             digest = file_digest(stream, "sha256").hexdigest()
         if (entry["DateUpdate"], entry["FileLocation"], digest) != (
-                expected["release"], expected["url"], expected["sha256"]):
+            expected["release"],
+            expected["url"],
+            expected["sha256"],
+        ):
             raise ValueError(f"{code} changed. Review the refresh candidate before updating the release lock.")
     print("Source releases and archive SHA-256 checksums match the release lock")
 

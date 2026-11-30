@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {balance, cagr, concentration, exposure, foodRatios, growth, mirrorDiscrepancy, seriesGrowth, share, unitValue} from '../src/metrics.ts';
+import {
+  balance,
+  cagr,
+  concentration,
+  exposure,
+  foodRatios,
+  growth,
+  mirrorDiscrepancy,
+  seriesGrowth,
+  share,
+  unitValue,
+} from '../src/metrics.ts';
 import {csvCell, manifestValid, partnersValid, totalsValid} from '../src/data.ts';
 
 test('shares preserve zero and reject missing, negative and zero denominators', () => {
@@ -84,13 +95,24 @@ test('CAGR uses actual elapsed years, positive endpoints and reports missing int
   assert.equal(cagr(100, -5, 2), null);
   assert.equal(cagr(null, 100, 2), null);
   assert.equal(cagr(100, 121, 0), null);
-  const series = [{period: 2020, value: null}, {period: 2021, value: 100}, {period: 2022, value: null},
-    {period: 2023, value: 110}, {period: 2024, value: 133.1}];
+  const series = [
+    {period: 2020, value: null},
+    {period: 2021, value: 100},
+    {period: 2022, value: null},
+    {period: 2023, value: 110},
+    {period: 2024, value: 133.1},
+  ];
   const result = seriesGrowth(series);
   assert.equal(result.start, 2021);
   assert.equal(result.end, 2024);
   assert.equal(result.missing, 1);
   assert.ok(Math.abs(result.rate! - 10) < 1e-9);
   assert.deepEqual(seriesGrowth([{period: 2024, value: 5}]), {start: null, end: null, rate: null, missing: 0});
-  assert.equal(seriesGrowth([{period: 2020, value: 0}, {period: 2024, value: 10}]).rate, null);
+  assert.equal(
+    seriesGrowth([
+      {period: 2020, value: 0},
+      {period: 2024, value: 10},
+    ]).rate,
+    null,
+  );
 });

@@ -1,7 +1,8 @@
 """Snapshot referential integrity and coverage checks."""
-from collections import Counter
+
 import json
 import math
+from collections import Counter
 
 
 def validate(root):
@@ -39,8 +40,10 @@ def validate(root):
                 keys = [tuple(row[:3]) for row in group["flows"]]
                 if keys != sorted(set(keys)):
                     raise ValueError(f"Duplicate or unordered regional flows: {path}")
-                if any(reporter not in regions["names"] or partner not in regions["names"] or not math.isfinite(value)
-                       for _, reporter, partner, value in group["flows"]):
+                if any(
+                    reporter not in regions["names"] or partner not in regions["names"] or not math.isfinite(value)
+                    for _, reporter, partner, value in group["flows"]
+                ):
                     raise ValueError(f"Unknown regional mapping or value: {path}")
                 if any(region not in regions["names"] or count < 0 for _, region, _, count in group["summaries"]):
                     raise ValueError(f"Invalid regional summary: {path}")
@@ -53,8 +56,11 @@ def validate(root):
                     if manifest["areas"].get(area, {}).get("kind") != "country":
                         raise ValueError(f"Unknown Food Balances area: {path}")
                     for key, (value, flag) in fields.items():
-                        if key not in {"P", "M", "X", "S", "V"} or (flag and flag not in food["flags"]) or (
-                                value is not None and not math.isfinite(value)):
+                        if (
+                            key not in {"P", "M", "X", "S", "V"}
+                            or (flag and flag not in food["flags"])
+                            or (value is not None and not math.isfinite(value))
+                        ):
                             raise ValueError(f"Invalid Food Balances observation: {path}")
                         checks["FBS"] += 1
         if not checks["FBS"]:

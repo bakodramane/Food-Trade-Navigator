@@ -43,7 +43,10 @@ test('country search, Totals map and annual table work without WebGL', async ({p
   await expect(page.getByRole('heading', {name: 'Top importers'})).toBeVisible();
   await page.getByLabel('Totals colour scale').selectOption('linear');
   await expect(page).toHaveURL(/scale=linear/);
-  await page.locator('.country.selected').count().then(count => expect(count).toBe(1));
+  await page
+    .locator('.country.selected')
+    .count()
+    .then(count => expect(count).toBe(1));
   await page.getByText('Annual values', {exact: true}).click();
   await expect(page.getByRole('region', {name: 'Annual values'})).toBeVisible();
   await page.getByRole('combobox', {name: 'Year', exact: true}).selectOption('2010');
@@ -109,11 +112,15 @@ test('bilateral SVG points reverse for the same two countries when perspective c
   await page.goto('./?country=68&item=15&year=2024&flow=i&measure=v');
   const link = page.locator('.route').filter({hasText: 'Germany'});
   await expect(link).toHaveAttribute('marker-end', 'url(#arrow)');
-  const endpoints = () => link.evaluate((path: SVGPathElement) => {
-    const start = path.getPointAtLength(0);
-    const end = path.getPointAtLength(path.getTotalLength());
-    return [[start.x, start.y], [end.x, end.y]];
-  });
+  const endpoints = () =>
+    link.evaluate((path: SVGPathElement) => {
+      const start = path.getPointAtLength(0);
+      const end = path.getPointAtLength(path.getTotalLength());
+      return [
+        [start.x, start.y],
+        [end.x, end.y],
+      ];
+    });
   const incoming = await endpoints();
   await page.getByRole('button', {name: 'Exports', exact: true}).click();
   await expect(page.locator('#map-heading')).toHaveText('Trade exports map');

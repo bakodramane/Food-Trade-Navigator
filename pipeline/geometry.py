@@ -1,4 +1,5 @@
 """Rebuild the trimmed Natural Earth 5.1.2 map from the two upstream GeoJSONs."""
+
 import argparse
 import json
 from pathlib import Path
@@ -24,9 +25,13 @@ def build(small, detailed):
         props, geom = feature["properties"], feature["geometry"]
         key = ident(props)
         if key != "ATA":
-            result.append({"type": "Feature", "properties": {"id": key, "label": props["ADMIN"],
-                           "point": [props["LABEL_X"], props["LABEL_Y"]]},
-                           "geometry": {"type": geom["type"], "coordinates": trim(geom["coordinates"])}})
+            result.append(
+                {
+                    "type": "Feature",
+                    "properties": {"id": key, "label": props["ADMIN"], "point": [props["LABEL_X"], props["LABEL_Y"]]},
+                    "geometry": {"type": geom["type"], "coordinates": trim(geom["coordinates"])},
+                }
+            )
     return {"type": "FeatureCollection", "features": result}
 
 

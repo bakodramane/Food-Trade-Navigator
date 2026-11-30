@@ -94,7 +94,7 @@ test('French interface translates the UI, keeps data labels and survives a langu
   await page.locator('#leaders button').first().click();
   await expect(page).toHaveURL(/partner=185/);
   await expect(page).toHaveURL(/lang=fr/);
-  await expect(page.getByRole('region', {name: 'Déclarations miroirs', exact: true})).toContainText('3 900');
+  await expect(page.getByRole('region', {name: 'Déclarations miroirs', exact: true})).toContainText('3\u202f900');
   const csv = page.waitForEvent('download');
   await page.getByRole('button', {name: 'Télécharger le CSV'}).click();
   const table = await readFile(await (await csv).path(), 'utf8');

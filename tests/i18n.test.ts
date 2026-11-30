@@ -6,7 +6,11 @@ const shape = (value: unknown): unknown => {
   if (typeof value === 'function') return `function/${value.length}`;
   if (Array.isArray(value)) return value.map(shape);
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, entry]) => [key, shape(entry)]));
+    return Object.fromEntries(
+      Object.entries(value)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, entry]) => [key, shape(entry)]),
+    );
   }
   return typeof value;
 };
@@ -38,16 +42,19 @@ test('the language comes from ?lang= and falls back to English', () => {
 });
 
 test('branding translations fall back field by field', () => {
-  const branding = {siteName: 'Navigator', heading: 'Explore', description: 'Trade',
-    translations: {fr: {heading: 'Explorer'}}};
+  const branding = {siteName: 'Navigator', heading: 'Explore', description: 'Trade', translations: {fr: {heading: 'Explorer'}}};
   assert.deepEqual(localisedBranding(branding, 'fr'), {siteName: 'Navigator', heading: 'Explorer', description: 'Trade'});
   assert.deepEqual(localisedBranding(branding, 'en'), {siteName: 'Navigator', heading: 'Explore', description: 'Trade'});
 });
 
 test('French formatting follows French typography', () => {
-  assert.equal(locales.fr.percent('12,5'), '12,5 %');
-  assert.equal(locales.fr.cagr(2021, 2024, '3,2 %', 1),
-    'Taux de croissance annuel composé 2021–2024 : 3,2 % par an · 1 année intermédiaire manquante : le taux couvre une lacune');
-  assert.equal(locales.en.cagr(2021, 2024, '3.2%', 2),
-    'Compound annual growth 2021–2024: 3.2% a year · 2 missing intermediate years, so the rate spans a gap');
+  assert.equal(locales.fr.percent('12,5'), '12,5\u202f%');
+  assert.equal(
+    locales.fr.cagr(2021, 2024, '3,2\u202f%', 1),
+    'Taux de croissance annuel composé 2021–2024 : 3,2\u202f% par an · 1 année intermédiaire manquante : le taux couvre une lacune',
+  );
+  assert.equal(
+    locales.en.cagr(2021, 2024, '3.2%', 2),
+    'Compound annual growth 2021–2024: 3.2% a year · 2 missing intermediate years, so the rate spans a gap',
+  );
 });

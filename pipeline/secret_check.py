@@ -1,4 +1,5 @@
 """Check tracked text for common secret literals and private keys."""
+
 import re
 import subprocess
 

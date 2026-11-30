@@ -1,20 +1,26 @@
 import io
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from zipfile import ZipFile
 
-from pipeline.__main__ import TM_HEADER, TCL_HEADER, area, build, member
+from pipeline.__main__ import TCL_HEADER, TM_HEADER, area, build, member
 from pipeline.food_balances import PRODUCTS, SHARED_GROUPS, unreviewed_shared_groups
 from pipeline.validate import validate
 
 
 def fixture(raw, duplicate=False, wrong_unit=False, schema_drift=False):
     raw.mkdir(parents=True, exist_ok=True)
-    sources = [{"DatasetCode": code, "DatasetName": f"Synthetic FAOSTAT {code}",
-                "DateUpdate": "2000-01-01", "FileLocation": f"https://bulks-faostat.fao.org/production/{code}.zip"}
-               for code in ("TM", "TCL")]
+    sources = [
+        {
+            "DatasetCode": code,
+            "DatasetName": f"Synthetic FAOSTAT {code}",
+            "DateUpdate": "2000-01-01",
+            "FileLocation": f"https://bulks-faostat.fao.org/production/{code}.zip",
+        }
+        for code in ("TM", "TCL")
+    ]
     (raw / "catalogue.json").write_text(json.dumps({"Datasets": {"Dataset": sources}}))
     flags = "Flag,Description\nA,Official value\nI,Imputed\n"
     items = "Code,CPC,Item\n15,'0111,Wheat\n"
@@ -26,8 +32,10 @@ def fixture(raw, duplicate=False, wrong_unit=False, schema_drift=False):
             if domain == "TM":
                 for suffix in ("ReporterCountries", "PartnerCountries"):
                     archive.writestr(f"TM_{suffix}.csv", areas)
-                unit = 'kg' if wrong_unit else '1000 USD'
-                row = f"59,'818,Egypt,185,'643,Russian Federation,15,'0111,Wheat,5622,Import value,2024,2024,{unit},0,I\n"
+                unit = "kg" if wrong_unit else "1000 USD"
+                row = (
+                    f"59,'818,Egypt,185,'643,Russian Federation,15,'0111,Wheat,5622,Import value,2024,2024,{unit},0,I\n"
+                )
                 missing = "59,'818,Egypt,5000,'001,World,15,'0111,Wheat,5622,Import value,2024,2024,1000 USD,,A\n"
                 header = TM_HEADER.replace("Value", "Price") if schema_drift else TM_HEADER
                 contents = header + "\n" + row + missing + (row if duplicate else "")
@@ -43,13 +51,21 @@ class SnapshotTests(unittest.TestCase):
             root = Path(folder)
             fixture(root / "raw")
             build(root / "raw", root / "snapshot", "fixture")
-            first = {path.relative_to(root / "snapshot"): path.read_bytes()
-                     for path in (root / "snapshot").rglob("*.json")}
+            first = {
+                path.relative_to(root / "snapshot"): path.read_bytes() for path in (root / "snapshot").rglob("*.json")
+            }
             build(root / "raw", root / "snapshot", "fixture")
-            self.assertEqual(first, {path.relative_to(root / "snapshot"): path.read_bytes()
-                                     for path in (root / "snapshot").rglob("*.json")})
-            self.assertEqual(json.loads(first[Path("partners/15/59.json")]),
-                             [[2024, "iv", "185", 0, "I"], [2024, "iv", "5000", None, "A"]])
+            self.assertEqual(
+                first,
+                {
+                    path.relative_to(root / "snapshot"): path.read_bytes()
+                    for path in (root / "snapshot").rglob("*.json")
+                },
+            )
+            self.assertEqual(
+                json.loads(first[Path("partners/15/59.json")]),
+                [[2024, "iv", "185", 0, "I"], [2024, "iv", "5000", None, "A"]],
+            )
             self.assertEqual(dict(validate(root / "snapshot")), {"TM": 2, "TCL": 1})
             regional = json.loads(first[Path("regions/15/2024.json")])
             self.assertEqual(regional["flows"], [["iv", "002", "150", 0]])
@@ -62,8 +78,11 @@ class SnapshotTests(unittest.TestCase):
             output.mkdir()
             sentinel = output / "previous"
             sentinel.write_text("unchanged")
-            for failure, message in (("duplicate", "Duplicate"), ("wrong_unit", "unexpected unit"),
-                                     ("schema_drift", "schema changed")):
+            for failure, message in (
+                ("duplicate", "Duplicate"),
+                ("wrong_unit", "unexpected unit"),
+                ("schema_drift", "schema changed"),
+            ):
                 with self.subTest(failure=failure):
                     fixture(root / "raw", **{failure: True})
                     with self.assertRaisesRegex(ValueError, message):

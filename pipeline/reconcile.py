@@ -1,7 +1,8 @@
 """Summarise reconciliation of identified TM partners with official TCL totals."""
+
 import argparse
-from collections import Counter, defaultdict
 import json
+from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import median
 
@@ -39,16 +40,22 @@ def report(root):
                 ratio = round(tm["sum"] / value, 11)
                 ratios.append(ratio)
                 counts["matched positive TCL"] += 1
-                counts["below 90%" if ratio < .9 else "above 100%" if ratio > 1 else "90% to 100%"] += 1
-            if code in {"59", "196", "181", "231", "68", "29"} and item in {"15", "661", "31"} and year in {2010, 2017, 2024} and key in {"iv", "eq"}:
+                counts["below 90%" if ratio < 0.9 else "above 100%" if ratio > 1 else "90% to 100%"] += 1
+            if (
+                code in {"59", "196", "181", "231", "68", "29"}
+                and item in {"15", "661", "31"}
+                and year in {2010, 2017, 2024}
+                and key in {"iv", "eq"}
+            ):
                 known = tm["sum"] if tm and tm["identified"] else None
                 examples[f"{year}/{item}/{code}/{key}"] = {
-                    "identifiedTM": known, "TCL": value, "TCLFlag": flag,
+                    "identifiedTM": known,
+                    "TCL": value,
+                    "TCLFlag": flag,
                     "coveragePct": 100 * known / value if known is not None and value and value > 0 else None,
                 }
     counts["TM keys without matching TCL country row"] = len(subsets)
-    return {"counts": dict(counts), "medianCoveragePct": 100 * median(ratios) if ratios else None,
-            "sample": examples}
+    return {"counts": dict(counts), "medianCoveragePct": 100 * median(ratios) if ratios else None, "sample": examples}
 
 
 if __name__ == "__main__":

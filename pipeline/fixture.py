@@ -6,6 +6,7 @@ larger synthetic archive with several reporters, partners, years and edge cases
 reporter) so that the browser smoke tests can exercise every panel offline.
 None of these figures are official statistics.
 """
+
 import argparse
 import json
 from pathlib import Path
@@ -14,17 +15,32 @@ from zipfile import ZipFile
 
 from pipeline.__main__ import TCL_HEADER, TM_HEADER, build, write_json
 
-AREAS = {"59": ("818", "Egypt"), "185": ("643", "Russian Federation"), "68": ("250", "France"),
-         "231": ("840", "United States of America"), "230": ("804", "Ukraine"),
-         "9": ("032", "Argentina"), "5000": ("001", "World")}
+AREAS = {
+    "59": ("818", "Egypt"),
+    "185": ("643", "Russian Federation"),
+    "68": ("250", "France"),
+    "231": ("840", "United States of America"),
+    "230": ("804", "Ukraine"),
+    "9": ("032", "Argentina"),
+    "5000": ("001", "World"),
+}
 ITEMS = {"15": ("0111", "Wheat", 1.0, 250), "56": ("0112", "Maize (corn)", 0.5, 200)}
 YEARS = range(2021, 2025)
 # Synthetic base flows in 1,000 USD: exporter -> importer -> value.
-FLOWS = {"185": {"59": 3000, "68": 0}, "230": {"59": 1200, "68": 150, "231": 10},
-         "68": {"59": 800, "231": 50}, "9": {"59": 400}, "231": {"59": 300, "68": 40}}
+FLOWS = {
+    "185": {"59": 3000, "68": 0},
+    "230": {"59": 1200, "68": 150, "231": 10},
+    "68": {"59": 800, "231": 50},
+    "9": {"59": 400},
+    "231": {"59": 300, "68": 40},
+}
 IMPORT_REPORTERS = ("59", "68", "231")
-ELEMENTS = {"iv": ("5622", "Import value", "1000 USD"), "iq": ("5610", "Import quantity", "t"),
-            "ev": ("5922", "Export value", "1000 USD"), "eq": ("5910", "Export quantity", "t")}
+ELEMENTS = {
+    "iv": ("5622", "Import value", "1000 USD"),
+    "iq": ("5610", "Import quantity", "t"),
+    "ev": ("5922", "Export value", "1000 USD"),
+    "eq": ("5910", "Export quantity", "t"),
+}
 
 
 def _row(*values):
@@ -59,9 +75,15 @@ def _observations():
 
 def browser_fixture(raw):
     raw.mkdir(parents=True, exist_ok=True)
-    sources = [{"DatasetCode": code, "DatasetName": f"Synthetic FAOSTAT {code}",
-                "DateUpdate": "2000-01-01", "FileLocation": f"https://bulks-faostat.fao.org/production/{code}.zip"}
-               for code in ("TM", "TCL")]
+    sources = [
+        {
+            "DatasetCode": code,
+            "DatasetName": f"Synthetic FAOSTAT {code}",
+            "DateUpdate": "2000-01-01",
+            "FileLocation": f"https://bulks-faostat.fao.org/production/{code}.zip",
+        }
+        for code in ("TM", "TCL")
+    ]
     (raw / "catalogue.json").write_text(json.dumps({"Datasets": {"Dataset": sources}}))
     flags = "Flag,Description\nA,Official figure\nE,Estimated value\nI,Imputed value\n"
     items = "Code,CPC,Item\n" + "".join(_row(code, f"'{cpc}", label) for code, (cpc, label, _, _) in ITEMS.items())
@@ -72,8 +94,22 @@ def browser_fixture(raw):
     for (item, year, reporter, partner, measure), (value, flag) in sorted(records.items()):
         element, name, unit = ELEMENTS[measure]
         cpc, label = ITEMS[item][:2]
-        tm.append(_row(*_area(reporter), *_area(partner), item, f"'{cpc}", label, element, name,
-                       year, year, unit, "" if value is None else value, flag))
+        tm.append(
+            _row(
+                *_area(reporter),
+                *_area(partner),
+                item,
+                f"'{cpc}",
+                label,
+                element,
+                name,
+                year,
+                year,
+                unit,
+                "" if value is None else value,
+                flag,
+            )
+        )
 
     totals = {}
     for (item, year, reporter, _, measure), (value, _) in records.items():
@@ -87,8 +123,9 @@ def browser_fixture(raw):
     tcl = [TCL_HEADER + "\n"]
     for (item, year, code, measure), value in sorted(totals.items()):
         if code == "5000":
-            value = sum(total for (i, y, c, m), total in totals.items()
-                        if (i, y, m) == (item, year, measure) and c != "5000")
+            value = sum(
+                total for (i, y, c, m), total in totals.items() if (i, y, m) == (item, year, measure) and c != "5000"
+            )
         elif code == "68" and measure.startswith("i"):
             value *= 1.2  # Partial known-partner coverage withholds concentration.
         if code == "9" and year == 2023:
@@ -98,8 +135,22 @@ def browser_fixture(raw):
             value, flag, text = None, "", "Synthetic unavailable observation"
         element, name, unit = ELEMENTS[measure]
         cpc, label = ITEMS[item][:2]
-        tcl.append(_row(*_area(code), item, f"'{cpc}", label, element, name, year, year, unit,
-                        "" if value is None else round(value, 2), flag, text))
+        tcl.append(
+            _row(
+                *_area(code),
+                item,
+                f"'{cpc}",
+                label,
+                element,
+                name,
+                year,
+                year,
+                unit,
+                "" if value is None else round(value, 2),
+                flag,
+                text,
+            )
+        )
 
     for domain, contents in (("TM", tm), ("TCL", tcl)):
         with ZipFile(raw / f"{domain}.zip", "w") as archive:
@@ -126,6 +177,7 @@ if __name__ == "__main__":
             browser_fixture(raw)
         else:
             from tests.test_pipeline import fixture
+
             fixture(raw)
         build(raw, args.output, "synthetic fixture")
         path = args.output / "manifest.json"

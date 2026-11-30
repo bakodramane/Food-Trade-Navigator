@@ -11,7 +11,7 @@ export const initialView = (): View => ({zoom: 1, pan: [0, 0]});
 /** Keep zoom within limits and stop the map from being dragged entirely out of view. */
 export function clampView({zoom, pan}: View): View {
   const z = Math.min(maxZoom, Math.max(minZoom, Number.isFinite(zoom) ? zoom : minZoom));
-  const limit = (value: number, extent: number) => Number.isFinite(value) ? Math.max(-extent * z, Math.min(extent * z, value)) : 0;
+  const limit = (value: number, extent: number) => (Number.isFinite(value) ? Math.max(-extent * z, Math.min(extent * z, value)) : 0);
   return {zoom: z, pan: [limit(pan[0], centre[0]), limit(pan[1], centre[1])]};
 }
 
@@ -23,7 +23,10 @@ export function panBy(view: View, dx: number, dy: number): View {
 export function zoomAt(view: View, factor: number, point: [number, number] = centre): View {
   const zoom = Math.min(maxZoom, Math.max(minZoom, view.zoom * factor));
   const mapPoint = [0, 1].map(axis => centre[axis] + (point[axis] - centre[axis] - view.pan[axis]) / view.zoom);
-  return clampView({zoom, pan: [0, 1].map(axis => point[axis] - centre[axis] - zoom * (mapPoint[axis] - centre[axis])) as [number, number]});
+  return clampView({
+    zoom,
+    pan: [0, 1].map(axis => point[axis] - centre[axis] - zoom * (mapPoint[axis] - centre[axis])) as [number, number],
+  });
 }
 
 export function transform({zoom, pan}: View) {
@@ -57,8 +60,10 @@ export function attachNavigation(svg: SVGSVGElement, {get, set}: Navigation) {
   };
   const gesture = () => {
     const points = [...pointers.values()].map(([x, y]) => toViewBox(x, y));
-    const mid: [number, number] = [points.reduce((sum, p) => sum + p[0], 0) / points.length,
-      points.reduce((sum, p) => sum + p[1], 0) / points.length];
+    const mid: [number, number] = [
+      points.reduce((sum, p) => sum + p[0], 0) / points.length,
+      points.reduce((sum, p) => sum + p[1], 0) / points.length,
+    ];
     const distance = points.length > 1 ? Math.hypot(points[0][0] - points[1][0], points[0][1] - points[1][1]) : 0;
     return {mid, distance};
   };
@@ -110,15 +115,23 @@ export function attachNavigation(svg: SVGSVGElement, {get, set}: Navigation) {
   svg.addEventListener('pointercancel', end);
   svg.addEventListener('lostpointercapture', end);
   // A drag must not also select the country or link under the pointer when it is released.
-  svg.addEventListener('click', event => {
-    if (!dragged) return;
-    dragged = false;
-    event.stopPropagation();
-    event.preventDefault();
-  }, true);
-  svg.addEventListener('wheel', event => {
-    if (!event.ctrlKey && !event.metaKey) return;
-    event.preventDefault();
-    set(zoomAt(get(), wheelFactor(event.deltaY, event.deltaMode), toViewBox(event.clientX, event.clientY)));
-  }, {passive: false});
+  svg.addEventListener(
+    'click',
+    event => {
+      if (!dragged) return;
+      dragged = false;
+      event.stopPropagation();
+      event.preventDefault();
+    },
+    true,
+  );
+  svg.addEventListener(
+    'wheel',
+    event => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      set(zoomAt(get(), wheelFactor(event.deltaY, event.deltaMode), toViewBox(event.clientX, event.clientY)));
+    },
+    {passive: false},
+  );
 }
