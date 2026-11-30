@@ -32,6 +32,8 @@ The [reconciliation evidence](reconciliation.json) includes a sample spanning 20
 
 ## Browser and performance evidence
 
+CI runs offline Chromium smoke tests on every pull request against a synthetic snapshot (`npm run build:fixture` then `npm run test:fixture`). The fixture covers six countries, two items and 2021–2024, with an unavailable declaration, a reported zero, a missing national row and a reporter at 83% known-partner coverage. The tests check flows and arrow direction, mirror declarations, missing-data hatching, change maps, compound growth with a gap, CSV and SVG downloads, withheld concentration, mobile width, axe WCAG 2.2 AA tags and the absence of CSP violations under the production policy. These figures are synthetic and test behaviour only; the release-specific suite below still requires the official snapshot.
+
 Chromium checks cover search, adding a map selection, reversing direction, totals, quantity, annual values, shareable URL and browser history, CSV, an empty bilateral selection, retry, stale responses, mobile width, keyboard zoom, scenario input, regional shares, change maps, year playback, mirror and comparison panels, and non-WebGL rendering. The mobile page was scanned with axe WCAG 2.0 A/AA and 2.1 AA tags. Wider assistive-technology, Safari and Firefox review remains open.
 
 The Vite production JavaScript is about 26 kB gzip. The default official manifest, selected-year totals, reporter bilateral history, annual totals, Food Balances and map geometry sum to about 97 kB gzip. The largest bilateral partition is about 145 kB uncompressed. The complete static data directory contains about 44 MB of file payload across 5,393 JSON files. The default browser path requests only the selected partitions.

@@ -34,6 +34,8 @@ The production preview uses port 4173 and the same repository subpath.
 python -m unittest discover -s tests
 python -m pipeline.fixture --output fixture-data
 python -m pipeline validate --output fixture-data
+npm run build:fixture
+npm run test:fixture
 python -m pipeline.spotcheck --raw raw
 python -m pipeline.secret_check
 npm test
@@ -42,7 +44,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The isolated fixture exercises synthetic sources for offline ETL checks. The Chromium suite uses the built official snapshot and has release-specific checks. On Linux, `npx playwright install --with-deps chromium` installs system dependencies where needed. If Chromium is already installed, set `CHROMIUM_PATH` to its executable. See [validation](docs/validation.md) for the checked release and test evidence.
+The isolated fixture exercises synthetic sources for offline ETL checks. `npm run build:fixture` writes a larger synthetic snapshot into a separate `dist-fixture/` build, and `npm run test:fixture` runs offline Chromium smoke tests against it, including a check for Content-Security-Policy violations. The synthetic site labels itself and never enters `dist/` or `public/data`. The Chromium suite uses the built official snapshot and has release-specific checks. On Linux, `npx playwright install --with-deps chromium` installs system dependencies where needed. If Chromium is already installed, set `CHROMIUM_PATH` to its executable. See [validation](docs/validation.md) for the checked release and test evidence.
 
 ## Explore
 

@@ -10,6 +10,19 @@ Branch `feat/food-trade-navigator-mvp` starts from `9a746945360354269ec8c44806de
 | P1 | Food Balances ratios, supplier exposure and observed alternatives, regional shares, country comparisons, year playback and change maps, diversification in annual tables, matched unit values, mirror diagnostics and country brief export. |
 | Release | Tests, evidence, review-only refresh, gated Pages workflow and deployment guide. Public release requires review and GitHub owner enablement. |
 
+## Review follow-up (`claude/dazzling-rubin-1bzqsb`)
+
+A review against the implementation brief added:
+
+- Compound annual growth (CAGR) as a tested pure function, shown under the annual trend with missing intermediate years stated.
+- Hatched missing data and a separate negative-correction colour on the totals and change maps, with legend keys. The previous light grey was close to the lowest palette step.
+- Per-colour arrowhead markers, so flow direction does not depend on `context-stroke` support.
+- An SVG map download with title, legend description, source, vintage, boundary note and link.
+- A stricter production Content-Security-Policy: the build removes the development websocket and `'unsafe-inline'` style allowances.
+- A larger synthetic browser fixture in an isolated `dist-fixture/` build, plus a CI job running offline Chromium smoke tests on every pull request.
+
+The release-specific Chromium suite was not re-run in this review because the FAOSTAT bulk host was unreachable from the review environment. It should run before the next publication.
+
 ## Limitations and remaining work
 
 - The 11-item pilot covers selected crop, meat and dairy lines. The full leaf catalogue has yet to be classified and validated. The app covers annual observations and reports local gaps. It does not include fisheries or forestry.
