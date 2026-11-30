@@ -1,11 +1,12 @@
 """Independently compare a fixed, stratified sample with the official ZIP tables."""
+
 import argparse
 import csv
-from decimal import Decimal
 import io
 import json
-from pathlib import Path
 import re
+from decimal import Decimal
+from pathlib import Path
 from zipfile import ZipFile
 
 # Domain, year, item, reporter, partner, source element, published numeric value, flag.
@@ -41,9 +42,13 @@ def verify(raw, snapshot):
                     row = next(csv.DictReader(io.StringIO(header + line.decode("utf-8"))))
                     if row["Item Code"] != "15":
                         continue
-                    key = (int(row["Year"]), row["Item Code"],
-                           row.get("Reporter Country Code", row.get("Area Code")),
-                           row.get("Partner Country Code", ""), row["Element Code"])
+                    key = (
+                        int(row["Year"]),
+                        row["Item Code"],
+                        row.get("Reporter Country Code", row.get("Area Code")),
+                        row.get("Partner Country Code", ""),
+                        row["Element Code"],
+                    )
                     if key in expected:
                         if key in found:
                             raise ValueError(f"Duplicate spot-check key {key}")
@@ -57,17 +62,25 @@ def verify(raw, snapshot):
             assert flag is None or row["Flag"] == flag
             assert row["Unit"] == unit
             if domain == "TM":
-                data = json.loads((snapshot / f"partners/{item}/{reporter}.json").read_bytes(),
-                                  parse_float=Decimal)
+                data = json.loads((snapshot / f"partners/{item}/{reporter}.json").read_bytes(), parse_float=Decimal)
                 transformed = next(record for record in data if record[:3] == [year, KEYS[element], partner])
                 assert Decimal(transformed[3]) == Decimal(numeric) and transformed[4] == row["Flag"]
             else:
-                data = json.loads((snapshot / f"totals/{item}/{year}.json").read_bytes(),
-                                  parse_float=Decimal)
+                data = json.loads((snapshot / f"totals/{item}/{year}.json").read_bytes(), parse_float=Decimal)
                 transformed = next(record for record in data if record[:2] == [reporter, KEYS[element]])
                 assert Decimal(transformed[2]) == Decimal(numeric) and transformed[3] == row["Flag"]
-            print(domain, year, item, reporter, partner or "national", row["Element"],
-                  numeric, unit, row["Flag"], flush=True)
+            print(
+                domain,
+                year,
+                item,
+                reporter,
+                partner or "national",
+                row["Element"],
+                numeric,
+                unit,
+                row["Flag"],
+                flush=True,
+            )
 
 
 if __name__ == "__main__":

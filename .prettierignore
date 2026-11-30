@@ -1,0 +1,13 @@
+# Generated, vendored or source data: never reformatted.
+dist/
+dist-fixture/
+fixture-data/
+public/
+raw/
+node_modules/
+playwright-report/
+test-results/
+package-lock.json
+pipeline/*.json
+docs/
+*.md

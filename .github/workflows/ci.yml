@@ -25,6 +25,13 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npm run format:check
+      - name: Lint and format-check the Python pipeline
+        run: |
+          python -m pip install --disable-pip-version-check ruff==0.17.6
+          ruff check pipeline tests
+          ruff format --check pipeline tests
       - run: npm test
       - run: python -m unittest discover -s tests
       - run: python -m pipeline.fixture --output "${{ runner.temp }}/fixture"
@@ -32,3 +39,24 @@ jobs:
       - run: git diff --check HEAD^ HEAD
       - run: python -m pipeline.secret_check
       - run: npm run build
+
+  browser-smoke:
+    # Playwright 1.58 cannot install Chromium on ubuntu-latest (26.04); keep a supported image.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Build the isolated synthetic fixture site
+        run: npm run build:fixture
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:fixture -- --trace off

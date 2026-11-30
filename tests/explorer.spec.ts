@@ -43,7 +43,10 @@ test('country search, Totals map and annual table work without WebGL', async ({p
   await expect(page.getByRole('heading', {name: 'Top importers'})).toBeVisible();
   await page.getByLabel('Totals colour scale').selectOption('linear');
   await expect(page).toHaveURL(/scale=linear/);
-  await page.locator('.country.selected').count().then(count => expect(count).toBe(1));
+  await page
+    .locator('.country.selected')
+    .count()
+    .then(count => expect(count).toBe(1));
   await page.getByText('Annual values', {exact: true}).click();
   await expect(page.getByRole('region', {name: 'Annual values'})).toBeVisible();
   await page.getByRole('combobox', {name: 'Year', exact: true}).selectOption('2010');
@@ -75,7 +78,7 @@ test('mobile layout, keyboard controls and automated accessibility review', asyn
   await page.keyboard.press('Enter');
   await expect(page.locator('#map > g')).toHaveAttribute('transform', /scale\(1.3\)/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  const results = await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  const results = await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   expect(results.violations).toEqual([]);
 });
 
@@ -92,6 +95,7 @@ test('food balances, supplier scenario and portfolio expose the selected measure
   await page.getByRole('region', {name: 'Pilot commodity portfolio'}).getByRole('button', {name: 'Rice (paddy)'}).click();
   await expect(page.locator('#map-caption')).toContainText('Rice (paddy)');
   await expect(page.locator('#food-caption')).toContainText('Rice and products');
+  await expect(page.locator('#food-data')).toContainText('not only Rice (paddy). The same group is shown for Rice; milled.');
 });
 
 test('map selection and an empty bilateral filter have a table alternative', async ({page}) => {
@@ -108,11 +112,15 @@ test('bilateral SVG points reverse for the same two countries when perspective c
   await page.goto('./?country=68&item=15&year=2024&flow=i&measure=v');
   const link = page.locator('.route').filter({hasText: 'Germany'});
   await expect(link).toHaveAttribute('marker-end', 'url(#arrow)');
-  const endpoints = () => link.evaluate((path: SVGPathElement) => {
-    const start = path.getPointAtLength(0);
-    const end = path.getPointAtLength(path.getTotalLength());
-    return [[start.x, start.y], [end.x, end.y]];
-  });
+  const endpoints = () =>
+    link.evaluate((path: SVGPathElement) => {
+      const start = path.getPointAtLength(0);
+      const end = path.getPointAtLength(path.getTotalLength());
+      return [
+        [start.x, start.y],
+        [end.x, end.y],
+      ];
+    });
   const incoming = await endpoints();
   await page.getByRole('button', {name: 'Exports', exact: true}).click();
   await expect(page.locator('#map-heading')).toHaveText('Trade exports map');

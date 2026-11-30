@@ -1,11 +1,26 @@
 """Validate the national adaptation CSV grain before writing a custom adapter."""
+
 import argparse
 import csv
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-FIELDS = ("source", "release", "frequency", "period", "reporter_id", "partner_id", "flow",
-          "item_id", "classification_version", "measure", "unit", "value", "flag", "reporting_status")
+FIELDS = (
+    "source",
+    "release",
+    "frequency",
+    "period",
+    "reporter_id",
+    "partner_id",
+    "flow",
+    "item_id",
+    "classification_version",
+    "measure",
+    "unit",
+    "value",
+    "flag",
+    "reporting_status",
+)
 
 
 def validate(path):
