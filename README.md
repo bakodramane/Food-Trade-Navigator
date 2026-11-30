@@ -41,28 +41,32 @@ python -m pipeline.secret_check
 npm test
 npm run lint
 npm run format:check
-ruff check pipeline tests
-ruff format --check pipeline tests
+ruff check pipeline tests streamlit_app
+ruff format --check pipeline tests streamlit_app
 npm audit --audit-level=high
 npx playwright install chromium
 npm run test:e2e
 ```
 
-Install Ruff with `python -m pip install ruff==0.17.6`; CI uses the same version. `npm run format` applies the Prettier style. The isolated fixture exercises synthetic sources for offline ETL checks. `npm run build:fixture` writes a larger synthetic snapshot into a separate `dist-fixture/` build, and `npm run test:fixture` runs offline Chromium smoke tests against it, including a check for Content-Security-Policy violations. The synthetic site labels itself and never enters `dist/` or `public/data`. The Chromium suite uses the built official snapshot and has release-specific checks. On Linux, `npx playwright install --with-deps chromium` installs system dependencies where needed. If Chromium is already installed, set `CHROMIUM_PATH` to its executable. See [validation](docs/validation.md) for the checked release and test evidence.
+Install Ruff with `python -m pip install ruff==0.17.6`; CI uses the same version. The Streamlit dashboard has its own tests: install `streamlit_app/requirements.txt` in a virtual environment and run `python -m unittest discover -s streamlit_app/tests` (see [the dashboard guide](docs/streamlit.md)). `npm run format` applies the Prettier style. The isolated fixture exercises synthetic sources for offline ETL checks. `npm run build:fixture` writes a larger synthetic snapshot into a separate `dist-fixture/` build, and `npm run test:fixture` runs offline Chromium smoke tests against it, including a check for Content-Security-Policy violations. The synthetic site labels itself and never enters `dist/` or `public/data`. The Chromium suite uses the built official snapshot and has release-specific checks. On Linux, `npx playwright install --with-deps chromium` installs system dependencies where needed. If Chromium is already installed, set `CHROMIUM_PATH` to its executable. See [validation](docs/validation.md) for the checked release and test evidence.
 
 ## Explore
 
 1. Search for a reporting country and commodity, then choose a year. Click a search box to list every name, then pick one, or type part of a name (for example `fra`) and press Enter.
 2. Switch between imports and exports, and value or quantity. A selected country's import arrows point towards it.
 3. Use **Totals** for the country choropleth and rankings. The linear or logarithmic legend recalculates for each year, measure and commodity.
-4. Select a partner from the ranking or table. The map shows a limited number of links. The table and CSV include the full filtered source observations.
+4. Select a partner from the ranking or table. The map shows a limited number of links, with country names beside the dots and values beside the arrows (in the legend's unit). Crowded labels are hidden and reappear when you zoom in; **Labels** turns them off. The table and CSV include the full filtered source observations.
 5. Read the profile, annual table and coverage before interpreting ranks or concentration. Use **Share view** to copy the filters and **Metadata JSON** to capture provenance.
 6. Drag the map to pan, and pinch or use Ctrl/⌘ + scroll to zoom; the buttons do the same from the keyboard.
+7. Use **Record video** to download the year-by-year view as a video: MP4 where the browser can encode it (Chrome, Edge), otherwise WebM. Each year is held for 1.5 seconds and keeps the current view, zoom and labels.
+8. **Top 5 over time** follows the map view: the reporter's top 5 partners in Flows, and the top 5 reporting countries in Totals and Change. Switch between grouped columns and a bar-chart race, and download the chart (SVG), the series (CSV) or a video.
+
+To share a running Python dashboard with colleagues instead, see the [Streamlit dashboard](docs/streamlit.md) in `streamlit_app/`.
 
 Use the **Français** link in the header, or add `?lang=fr`, for the French interface. Country, commodity and flag names stay as published in the English FAOSTAT release.
 
 The pilot provides import dependency and self-sufficiency for selected Food Balances product groups, plus a static supplier-loss scenario for observed imports. Open the regional or comparison panels to compare areas, use **Change** for year-over-year differences, or select a partner to view mirror declarations. Food Balances product definitions differ from some trade commodities and are identified in the panel.
 
-See the [methodology](docs/methodology.md), [data dictionary](docs/data-dictionary.md), [deployment and maintenance guide](docs/deployment.md), [country adaptation guide](docs/country-adaptation.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [status](docs/IMPLEMENTATION_STATUS.md).
+See the [methodology](docs/methodology.md), [Streamlit dashboard](docs/streamlit.md), [data dictionary](docs/data-dictionary.md), [deployment and maintenance guide](docs/deployment.md), [country adaptation guide](docs/country-adaptation.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [status](docs/IMPLEMENTATION_STATUS.md).
 
 The application code is Apache 2.0. See the [third-party notices](NOTICE.md) for data, map and dependency attribution. This independent project has no FAO endorsement.
