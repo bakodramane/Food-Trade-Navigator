@@ -56,6 +56,8 @@ This file is the hand-off for any agent or maintainer continuing this work. Read
 
 ### 4. Streamlit app (`streamlit_app/`)
 
+> **Deviation (recorded during implementation):** the bundled Streamlit 1.67 guidance recommends Vega-Lite or ECharts over Plotly for 2D charts, and `st.echarts_chart` cannot register map geometry. The app therefore uses Altair for the maps, columns and trend and an ECharts timeline for the race; Plotly is not a dependency. See `docs/streamlit.md`.
+
 - First create `.venv` (gitignored) and install the pinned `streamlit_app/requirements.txt` (Streamlit ≥ 1.57), then read the Streamlit skill's bundled docs before writing Streamlit code.
 - `snapshot.py`: data from `FTN_DATA_DIR` (default `public/data`) or HTTPS-only `FTN_DATA_URL` (env or `st.secrets`), timeouts and size limits, shape validation like `src/data.ts`, `st.cache_data`.
 - `analysis.py`: pure functions with the web app's top-5, race and bilateral/national semantics.
@@ -103,8 +105,8 @@ Update this table with each milestone commit (short SHA, date, validation).
 | 0. Plan hand-off | Done | this commit | n/a |
 | 1. Map labels | Done | `9baece6` | `npm test` 31/31; lint, tsc; fixture Chromium 9/9; real-data Chromium 10/10; visual check on real data |
 | 2. Video recording | Done | `640a0ba` | `npm test` 34/34; fixture Chromium 10/10 (WebM or MP4 download, stop and restore); real-data Chromium 10/10; real-data MP4 checked: 15 years, 23.6 s, 1800 x 1164, frames inspected |
-| 3. Top-5 card | Done | the commit adding `src/topfive.ts` | `npm test` 41/41; fixture Chromium 11/11; real-data Chromium 10/10; real data checked: columns, tooltip, race playback, chart MP4 (478 KB), mobile width with sideways scroll; palette validated (adjacent CVD ΔE 9.1, normal 19.6; contrast relief via legend, labels and table) |
-| 4. Streamlit app | Not started | | |
+| 3. Top-5 card | Done | `8024bee` (CI test fix `25a845c`) | `npm test` 41/41; fixture Chromium 11/11; real-data Chromium 10/10; real data checked: columns, tooltip, race playback, chart MP4 (478 KB), mobile width with sideways scroll; palette validated (adjacent CVD ΔE 9.1, normal 19.6; contrast relief via legend, labels and table) |
+| 4. Streamlit app | Done | the commit adding `streamlit_app/` | 20 unittest and AppTest cases pass (Python 3.14 locally; CI job on 3.12); Ruff clean; agent-API run of every section on the real snapshot with no exceptions or warnings; visual check of map, columns and race |
 | 5. Docs and PR | Not started | | |
 
 ## How to resume

@@ -10,3 +10,6 @@ test-results/
 .*-build-lock/
 fixture-data/
 dist-fixture/
+.venv/
+.streamlit/secrets.toml
+streamlit_app/.streamlit/secrets.toml
