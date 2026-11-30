@@ -289,7 +289,7 @@ const exportStyles = `.graticule{stroke:#dae6dc;stroke-width:.65;fill:none}
 .country{stroke:#fafcf8;stroke-width:.65}.country.selected{stroke:#184a33;stroke-width:1.8}
 .route{fill:none;opacity:.74;stroke-linecap:round}
 .partner-dot,.origin-dot{fill:#256d4a;stroke:#fff;stroke-width:1.2}.origin-ring{fill:#fff9;stroke:#2a7250;stroke-width:1}
-text{font-family:system-ui,sans-serif;fill:#1d3228}.subtitle,.source{fill:#53655b}
+.heading,.subtitle,.source{font-family:${labelFont}}.heading{fill:#1d3228}.subtitle,.source{fill:#53655b}
 .map-label text{font-family:${labelFont};paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round;stroke-opacity:.92}
 .map-label.name text{fill:#1d3228}.map-label.origin text{fill:#184a33}
 .map-label.value text{fill:#1f5c40;font-variant-numeric:tabular-nums}.map-label.selected text{fill:#8f3f1b}
@@ -316,7 +316,7 @@ export function exportSvg(root: SVGSVGElement, title: string, subtitle: string, 
   const output = svg('svg', {viewBox: `${x} ${y - top} ${width} ${height + top + bottom}`, width, height: height + top + bottom});
   const style = svg('style');
   style.textContent = `${exportStyles}\n${options.styles ?? ''}`;
-  const heading = svg('text', {x: x + 12, y: y - top + 22, 'font-size': 16, 'font-weight': 700});
+  const heading = svg('text', {x: x + 12, y: y - top + 22, 'font-size': 16, 'font-weight': 700, class: 'heading'});
   heading.textContent = title;
   const detail = svg('text', {x: x + 12, y: y - top + 40, 'font-size': 11, class: 'subtitle'});
   detail.textContent = subtitle;
