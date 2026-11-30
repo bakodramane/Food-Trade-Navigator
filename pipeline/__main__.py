@@ -293,7 +293,14 @@ def build_locked(raw, output, revision):
         validate(staging)
         backup = Path(temp) / "previous"
         if output.exists():
-            output.rename(backup)
+            try:
+                output.rename(backup)
+            except PermissionError as error:
+                # Windows refuses to rename a folder another program is watching or has open.
+                raise PermissionError(
+                    f"Cannot replace {output}: another program is using it. Stop the Vite dev server "
+                    "or any file watcher on that folder, then run the build again. The previous snapshot is unchanged."
+                ) from error
         try:
             staging.rename(output)
         except BaseException:

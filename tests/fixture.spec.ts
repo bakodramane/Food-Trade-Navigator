@@ -135,3 +135,33 @@ test('map pans by dragging and zooms with Ctrl + wheel without selecting a count
   await page.getByRole('button', {name: 'Reset map position'}).click();
   await expect(layer).toHaveAttribute('transform', 'translate(450 230) scale(1) translate(-450 -230)');
 });
+
+test('search fields list every name on focus and apply a picked suggestion at once', async ({page}) => {
+  await open(page);
+  const country = page.getByLabel('Reporting country');
+  await expect(country).toHaveValue('Egypt');
+  await country.click();
+  // Browsers filter suggestions by the text in the box, so it must be empty to list every country.
+  await expect(country).toHaveValue('');
+  await expect(country).toHaveAttribute('placeholder', 'Egypt');
+  await page.getByRole('heading', {name: 'Trade imports map'}).click();
+  await expect(country).toHaveValue('Egypt');
+  await expect(page.locator('#profile-country')).toHaveText('Egypt');
+  // A suggestion pick replaces the value with an insertReplacementText input event.
+  await country.click();
+  await country.evaluate((input: HTMLInputElement) => {
+    input.value = 'France';
+    input.dispatchEvent(new InputEvent('input', {bubbles: true, inputType: 'insertReplacementText'}));
+  });
+  await expect(page.locator('#profile-country')).toHaveText('France');
+  await expect(page).toHaveURL(/country=68/);
+  const commodity = page.getByLabel('Commodity');
+  await commodity.click();
+  await expect(commodity).toHaveValue('');
+  await commodity.fill('mai');
+  await commodity.press('Enter');
+  await expect(page.locator('#map-caption')).toContainText('Maize (corn)');
+  await expect(commodity).toHaveValue('Maize (corn)');
+  await commodity.press('Escape');
+  await expect(commodity).toHaveValue('Maize (corn)');
+});

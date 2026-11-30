@@ -10,3 +10,25 @@ export function wrapText(text: string, limit: number) {
   }
   return line ? [...lines, line] : lines;
 }
+
+/**
+ * Resolve typed search text to one choice: an exact name first, then a single name starting
+ * with the text, then a single name with a word starting with it. Ambiguous or unknown text
+ * returns null so the caller can ask the user to pick a suggestion.
+ */
+export function matchChoice(choices: [string, string][], typed: string, locale: string): string | null {
+  const query = typed.trim().toLocaleLowerCase(locale);
+  if (!query) return null;
+  const named = choices.map(([code, name]) => [code, name.toLocaleLowerCase(locale)] as const);
+  const exact = named.find(([, name]) => name === query);
+  if (exact) return exact[0];
+  for (const test of [
+    (name: string) => name.startsWith(query),
+    (name: string) => name.split(/[\s(;,/-]+/).some(word => word.startsWith(query)),
+  ]) {
+    const found = named.filter(([, name]) => test(name));
+    if (found.length === 1) return found[0][0];
+    if (found.length > 1) return null;
+  }
+  return null;
+}
