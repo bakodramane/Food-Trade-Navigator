@@ -6,6 +6,7 @@ import {defaultLocale, locales, localisedBranding, resolveLocale} from './i18n';
 import type {Locale} from './i18n';
 import {balance, concentration, exposure, foodRatios, growth, mirrorDiscrepancy, seriesGrowth, share, unitValue} from './metrics';
 import {applyView, colours, diverging, drawMap, exportSvg, loadWorld, negativeColour, svg} from './map';
+import {matchChoice} from './text';
 import {attachNavigation, initialView, panBy, zoomAt} from './viewport';
 import type {View} from './viewport';
 
@@ -268,33 +269,75 @@ function options(node: HTMLElement, values: [string, string][]) {
 let countryOptions: [string, string][];
 let itemOptions: [string, string][];
 let wireUpDone = false;
+const choiceNames = (input: HTMLInputElement) => (input === country ? countryOptions : itemOptions).map(([, name]) => name);
 
+/**
+ * Searchable field backed by a native suggestion list. Browsers only suggest names matching the
+ * text already in the box, so the field empties on focus (showing the current choice as a
+ * placeholder) to list every name, and restores the choice if the user leaves it empty.
+ * Picking a suggestion applies at once; typed text applies on Enter or when leaving the field.
+ */
 function search(input: HTMLInputElement, choices: [string, string][], onSelect: (code: string) => void) {
+  const placeholder = input.placeholder;
   const apply = () => {
-    const typed = input.value.trim().toLocaleLowerCase(t.locale);
-    const match = choices.find(([, name]) => name.toLocaleLowerCase(t.locale) === typed);
-    if (match) {
+    const code = matchChoice(choices, input.value, t.locale);
+    if (code) {
       input.setCustomValidity('');
-      onSelect(match[0]);
+      input.value = choices.find(([value]) => value === code)![1];
+      onSelect(code);
     } else {
       input.setCustomValidity(t.chooseSuggestion);
       input.reportValidity();
     }
   };
-  input.addEventListener('focus', () => input.select());
-  input.addEventListener('input', () => input.setCustomValidity(''));
-  input.addEventListener('change', apply);
+  const reveal = () => {
+    if (input.value !== input.defaultValue) return;
+    input.placeholder = input.defaultValue || placeholder;
+    input.value = '';
+  };
+  const restore = () => {
+    input.placeholder = placeholder;
+    if (!input.value.trim()) {
+      input.value = input.defaultValue;
+      input.setCustomValidity('');
+    }
+  };
+  input.addEventListener('focus', reveal);
+  input.addEventListener('pointerdown', () => {
+    if (document.activeElement === input) reveal();
+  });
+  input.addEventListener('blur', restore);
+  input.addEventListener('input', event => {
+    input.setCustomValidity('');
+    // Choosing from the suggestion list replaces the whole value: apply it without waiting for Enter.
+    const picked = !(event instanceof InputEvent) || event.inputType === 'insertReplacementText';
+    if (picked && choices.some(([, name]) => name === input.value)) apply();
+  });
+  input.addEventListener('change', () => {
+    if (input.value.trim() && input.value !== input.defaultValue) apply();
+  });
   input.addEventListener('keydown', event => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      if (input.value !== input.defaultValue) apply();
+      if (input.value.trim() && input.value !== input.defaultValue) apply();
+    } else if (event.key === 'Escape') {
+      input.value = '';
+      restore();
+      input.select();
     }
   });
 }
 
 function syncControls() {
-  country.value = country.defaultValue = label(state.country);
-  commodity.value = commodity.defaultValue = manifest.items[state.item].label;
+  // Do not overwrite what the user is typing, for example while years are animating.
+  for (const [input, value] of [
+    [country, label(state.country)],
+    [commodity, manifest.items[state.item].label],
+  ] as const) {
+    input.defaultValue = value;
+    if (document.activeElement !== input || choiceNames(input).includes(input.value)) input.value = value;
+    else if (input.value === '') input.placeholder = value;
+  }
   country.setCustomValidity('');
   commodity.setCustomValidity('');
   options(

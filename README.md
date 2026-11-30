@@ -14,7 +14,7 @@ python -m pipeline build
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173/Food-Trade-Navigator/`. The public bulk endpoint requires no credentials. The approval command compares the downloaded release with the reviewed lock. For local exploration of a newer release, build it directly and inspect its manifest and reconciliation.
+Open `http://127.0.0.1:5173/Food-Trade-Navigator/`. The dev server does not watch the data folders, so after rebuilding a snapshot refresh the page. The public bulk endpoint requires no credentials. The approval command compares the downloaded release with the reviewed lock. For local exploration of a newer release, build it directly and inspect its manifest and reconciliation.
 
 The local build accepts a previously downloaded catalogue as `catalogue.json` and official archives named `TM.zip`, `TCL.zip` and optionally `FBS.zip`. Copy the retrieval receipt if available. Otherwise the manifest marks the retrieval date as unrecorded.
 
@@ -52,7 +52,7 @@ Install Ruff with `python -m pip install ruff==0.17.6`; CI uses the same version
 
 ## Explore
 
-1. Search for a reporting country and commodity, then choose a year.
+1. Search for a reporting country and commodity, then choose a year. Click a search box to list every name, then pick one, or type part of a name (for example `fra`) and press Enter.
 2. Switch between imports and exports, and value or quantity. A selected country's import arrows point towards it.
 3. Use **Totals** for the country choropleth and rankings. The linear or logarithmic legend recalculates for each year, measure and commodity.
 4. Select a partner from the ranking or table. The map shows a limited number of links. The table and CSV include the full filtered source observations.

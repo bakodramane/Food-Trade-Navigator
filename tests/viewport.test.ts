@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {centre, clampView, initialView, maxZoom, panBy, transform, wheelFactor, zoomAt} from '../src/viewport.ts';
-import {wrapText} from '../src/text.ts';
+import {matchChoice, wrapText} from '../src/text.ts';
 
 /** Screen position (viewBox units) of a map point under a view: centre + pan + zoom × (point − centre). */
 const project = (view: ReturnType<typeof initialView>, point: [number, number]) =>
@@ -44,4 +44,27 @@ test('long export notes wrap at word boundaries without losing words', () => {
   assert.equal(lines.join(' '), note);
   assert.deepEqual(wrapText('https://example.org/a-very-long-unbroken-link', 10), ['https://example.org/a-very-long-unbroken-link']);
   assert.deepEqual(wrapText('', 10), []);
+});
+
+test('search text resolves to one choice by exact name, then unique prefix, then unique word', () => {
+  const choices: [string, string][] = [
+    ['68', 'France'],
+    ['69', 'French Guyana'],
+    ['158', 'Niger'],
+    ['159', 'Nigeria'],
+    ['27', 'Rice (paddy)'],
+    ['31', 'Rice; milled'],
+    ['231', 'United States of America'],
+  ];
+  assert.equal(matchChoice(choices, '  france ', 'en-GB'), '68');
+  assert.equal(matchChoice(choices, 'fra', 'en-GB'), '68');
+  assert.equal(matchChoice(choices, 'Niger', 'en-GB'), '158');
+  assert.equal(matchChoice(choices, 'nige', 'en-GB'), null);
+  assert.equal(matchChoice(choices, 'paddy', 'en-GB'), '27');
+  assert.equal(matchChoice(choices, 'milled', 'en-GB'), '31');
+  assert.equal(matchChoice(choices, 'rice', 'en-GB'), null);
+  assert.equal(matchChoice(choices, 'america', 'en-GB'), '231');
+  assert.equal(matchChoice(choices, 'fr', 'en-GB'), null);
+  assert.equal(matchChoice(choices, '', 'en-GB'), null);
+  assert.equal(matchChoice(choices, 'atlantis', 'en-GB'), null);
 });

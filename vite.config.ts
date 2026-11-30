@@ -17,6 +17,22 @@ const productionCsp = (): Plugin => ({
 
 export default defineConfig({
   base: '/Food-Trade-Navigator/',
-  server: {host: '127.0.0.1'},
+  server: {
+    host: '127.0.0.1',
+    // On Windows a watched folder cannot be renamed, which breaks the pipeline's atomic snapshot swap
+    // while the dev server runs. Data and build outputs need no hot reload: refresh the page instead.
+    watch: {
+      ignored: [
+        '**/public/data/**',
+        '**/fixture-data/**',
+        '**/raw/**',
+        '**/dist/**',
+        '**/dist-fixture/**',
+        '**/.ftn-stage-*/**',
+        '**/test-results/**',
+        '**/playwright-report/**',
+      ],
+    },
+  },
   plugins: [productionCsp()],
 });
