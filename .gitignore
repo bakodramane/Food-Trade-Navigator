@@ -1,0 +1,11 @@
+.env
+raw/
+node_modules/
+dist/
+public/data/
+__pycache__/
+playwright-report/
+test-results/
+.ftn-stage-*/
+.*-build-lock/
+fixture-data/

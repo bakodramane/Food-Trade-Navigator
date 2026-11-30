@@ -1,0 +1,3 @@
+source,release,frequency,period,reporter_id,partner_id,flow,item_id,classification_version,measure,unit,value,flag,reporting_status
+Synthetic NSO example,example-1,annual,2024,004,008,import,01001,Example-2024,quantity,t,40,A,published
+Synthetic NSO example,example-1,annual,2024,004,012,import,01001,Example-2024,quantity,t,,S,suppressed

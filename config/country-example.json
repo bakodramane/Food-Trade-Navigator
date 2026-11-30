@@ -1,0 +1,10 @@
+{
+  "source": "Synthetic NSO example",
+  "title": "National agricultural trade",
+  "language": "en-GB",
+  "geography": "M49",
+  "classification": "Example-2024",
+  "frequency": "annual",
+  "publicationCalendar": "annual",
+  "suppressedFlags": ["S"]
+}

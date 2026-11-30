@@ -1,0 +1,519 @@
+{
+  "counts": {
+    "TCL country rows": 104378,
+    "TCL null or nonpositive denominator": 7252,
+    "matched positive TCL": 78439,
+    "90% to 100%": 61423,
+    "above 100%": 14054,
+    "positive TCL without identified TM": 18687,
+    "below 90%": 2962,
+    "TM keys without matching TCL country row": 86
+  },
+  "medianCoveragePct": 100.0,
+  "sample": {
+    "2010/15/181/eq": {
+      "identifiedTM": null,
+      "TCL": 0.0,
+      "TCLFlag": "X",
+      "coveragePct": null
+    },
+    "2010/15/181/iv": {
+      "identifiedTM": 168596.0,
+      "TCL": 168596.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2010/15/196/iv": {
+      "identifiedTM": null,
+      "TCL": 102.0,
+      "TCLFlag": "X",
+      "coveragePct": null
+    },
+    "2010/15/231/eq": {
+      "identifiedTM": 26946455.0,
+      "TCL": 27629318.0,
+      "TCLFlag": "X",
+      "coveragePct": 97.5284840545105
+    },
+    "2010/15/231/iv": {
+      "identifiedTM": 584382.0,
+      "TCL": 584382.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2010/15/29/eq": {
+      "identifiedTM": null,
+      "TCL": 0.0,
+      "TCLFlag": "E",
+      "coveragePct": null
+    },
+    "2010/15/29/iv": {
+      "identifiedTM": 1973.0,
+      "TCL": 1972.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.05070993914808
+    },
+    "2010/15/59/eq": {
+      "identifiedTM": null,
+      "TCL": 0.0,
+      "TCLFlag": "X",
+      "coveragePct": null
+    },
+    "2010/15/59/iv": {
+      "identifiedTM": null,
+      "TCL": 2598263.0,
+      "TCLFlag": "X",
+      "coveragePct": null
+    },
+    "2010/15/68/eq": {
+      "identifiedTM": 21077069.0,
+      "TCL": 21081540.0,
+      "TCLFlag": "A",
+      "coveragePct": 99.97879187194104
+    },
+    "2010/15/68/iv": {
+      "identifiedTM": 185549.0,
+      "TCL": 185899.0,
+      "TCLFlag": "A",
+      "coveragePct": 99.81172572203185
+    },
+    "2017/15/181/eq": {
+      "identifiedTM": 0.05,
+      "TCL": 16500.05,
+      "TCLFlag": "A",
+      "coveragePct": 0.00030302938475944014
+    },
+    "2017/15/181/iv": {
+      "identifiedTM": 76466.0,
+      "TCL": 76466.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2017/15/196/iv": {
+      "identifiedTM": 83.0,
+      "TCL": 84.0,
+      "TCLFlag": "A",
+      "coveragePct": 98.80952380952381
+    },
+    "2017/15/231/eq": {
+      "identifiedTM": 27299074.57999999,
+      "TCL": 27299214.37,
+      "TCLFlag": "A",
+      "coveragePct": 99.99948793398185
+    },
+    "2017/15/231/iv": {
+      "identifiedTM": 705555.0,
+      "TCL": 705555.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2017/15/29/iv": {
+      "identifiedTM": 20605.0,
+      "TCL": 20605.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2017/15/59/eq": {
+      "identifiedTM": 1662.76,
+      "TCL": 1662.76,
+      "TCLFlag": "I",
+      "coveragePct": 100.0
+    },
+    "2017/15/59/iv": {
+      "identifiedTM": 2624361.0,
+      "TCL": 2624361.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2017/15/68/eq": {
+      "identifiedTM": 15228664.48,
+      "TCL": 15228664.47,
+      "TCLFlag": "A",
+      "coveragePct": 100.00000006566563
+    },
+    "2017/15/68/iv": {
+      "identifiedTM": 173071.0,
+      "TCL": 173076.0,
+      "TCLFlag": "A",
+      "coveragePct": 99.99711109570362
+    },
+    "2024/15/181/eq": {
+      "identifiedTM": 64.0,
+      "TCL": 64.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2024/15/181/iv": {
+      "identifiedTM": 136466.0,
+      "TCL": 136466.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2024/15/196/iv": {
+      "identifiedTM": 86.0,
+      "TCL": 86.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2024/15/231/eq": {
+      "identifiedTM": 21803268.98,
+      "TCL": 21803348.98,
+      "TCLFlag": "A",
+      "coveragePct": 99.99963308388966
+    },
+    "2024/15/231/iv": {
+      "identifiedTM": 784095.0,
+      "TCL": 784096.0,
+      "TCLFlag": "A",
+      "coveragePct": 99.99987246459617
+    },
+    "2024/15/29/iv": {
+      "identifiedTM": null,
+      "TCL": 19456.0,
+      "TCLFlag": "A",
+      "coveragePct": null
+    },
+    "2024/15/59/eq": {
+      "identifiedTM": 1313.47,
+      "TCL": 1313.46,
+      "TCLFlag": "I",
+      "coveragePct": 100.0007613478903
+    },
+    "2024/15/59/iv": {
+      "identifiedTM": 4442761.0,
+      "TCL": 4442761.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2024/15/68/eq": {
+      "identifiedTM": 15065615.02,
+      "TCL": 15065615.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.00000013275263
+    },
+    "2024/15/68/iv": {
+      "identifiedTM": 69571.0,
+      "TCL": 69570.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.00143740117866
+    },
+    "2010/31/181/eq": {
+      "identifiedTM": null,
+      "TCL": 0.0,
+      "TCLFlag": "E",
+      "coveragePct": null
+    },
+    "2010/31/181/iv": {
+      "identifiedTM": 6355.0,
+      "TCL": 6355.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2010/31/196/eq": {
+      "identifiedTM": null,
+      "TCL": 1.0,
+      "TCLFlag": "E",
+      "coveragePct": null
+    },
+    "2010/31/196/iv": {
+      "identifiedTM": null,
+      "TCL": 5756.0,
+      "TCLFlag": "X",
+      "coveragePct": null
+    },
+    "2010/31/231/eq": {
+      "identifiedTM": 2026407.0,
+      "TCL": 2036084.0,
+      "TCLFlag": "A",
+      "coveragePct": 99.52472491311754
+    },
+    "2010/31/231/iv": {
+      "identifiedTM": 566514.0,
+      "TCL": 566513.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.00017651845589
+    },
+    "2010/31/29/eq": {
+      "identifiedTM": 576.0,
+      "TCL": 576.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2010/31/29/iv": {
+      "identifiedTM": 2733.0,
+      "TCL": 2732.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.03660322108345
+    },
+    "2010/31/59/eq": {
+      "identifiedTM": null,
+      "TCL": 453260.0,
+      "TCLFlag": "A",
+      "coveragePct": null
+    },
+    "2010/31/59/iv": {
+      "identifiedTM": null,
+      "TCL": 6995.0,
+      "TCLFlag": "A",
+      "coveragePct": null
+    },
+    "2010/31/68/eq": {
+      "identifiedTM": 55209.0,
+      "TCL": 55653.0,
+      "TCLFlag": "A",
+      "coveragePct": 99.20219934235351
+    },
+    "2010/31/68/iv": {
+      "identifiedTM": 303348.0,
+      "TCL": 303358.0,
+      "TCLFlag": "A",
+      "coveragePct": 99.99670356476506
+    },
+    "2017/31/181/iv": {
+      "identifiedTM": 13773.0,
+      "TCL": 13773.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2017/31/196/eq": {
+      "identifiedTM": 0.05,
+      "TCL": 0.05,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2017/31/196/iv": {
+      "identifiedTM": 5484.0,
+      "TCL": 5483.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.01823819077147
+    },
+    "2017/31/231/eq": {
+      "identifiedTM": 1927038.7,
+      "TCL": 1935343.88,
+      "TCLFlag": "A",
+      "coveragePct": 99.57086799478758
+    },
+    "2017/31/231/iv": {
+      "identifiedTM": 670085.0,
+      "TCL": 670085.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2017/31/29/iv": {
+      "identifiedTM": 41.0,
+      "TCL": 42.0,
+      "TCLFlag": "A",
+      "coveragePct": 97.61904761904762
+    },
+    "2017/31/59/iv": {
+      "identifiedTM": 49337.0,
+      "TCL": 49337.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2017/31/68/eq": {
+      "identifiedTM": 41880.01000000002,
+      "TCL": 41886.86,
+      "TCLFlag": "A",
+      "coveragePct": 99.98364642276843
+    },
+    "2017/31/68/iv": {
+      "identifiedTM": 329879.0,
+      "TCL": 329885.0,
+      "TCLFlag": "A",
+      "coveragePct": 99.99818118435212
+    },
+    "2024/31/181/iv": {
+      "identifiedTM": 37647.0,
+      "TCL": 37648.0,
+      "TCLFlag": "A",
+      "coveragePct": 99.9973438164046
+    },
+    "2024/31/196/iv": {
+      "identifiedTM": 8004.0,
+      "TCL": 8005.0,
+      "TCLFlag": "A",
+      "coveragePct": 99.98750780762023
+    },
+    "2024/31/231/eq": {
+      "identifiedTM": 1613952.25,
+      "TCL": 1619738.72,
+      "TCLFlag": "A",
+      "coveragePct": 99.6427528755996
+    },
+    "2024/31/231/iv": {
+      "identifiedTM": 1514758.0,
+      "TCL": 1514757.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.00006601718955
+    },
+    "2024/31/29/eq": {
+      "identifiedTM": null,
+      "TCL": 205.81,
+      "TCLFlag": "X",
+      "coveragePct": null
+    },
+    "2024/31/29/iv": {
+      "identifiedTM": null,
+      "TCL": 4460.0,
+      "TCLFlag": "X",
+      "coveragePct": null
+    },
+    "2024/31/59/eq": {
+      "identifiedTM": 107173.55999999997,
+      "TCL": 107173.56,
+      "TCLFlag": "I",
+      "coveragePct": 99.99999999999997
+    },
+    "2024/31/59/iv": {
+      "identifiedTM": 101638.0,
+      "TCL": 101637.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.00098389366077
+    },
+    "2024/31/68/eq": {
+      "identifiedTM": 27983.390000000003,
+      "TCL": 28011.75,
+      "TCLFlag": "A",
+      "coveragePct": 99.89875677171189
+    },
+    "2024/31/68/iv": {
+      "identifiedTM": 508155.0,
+      "TCL": 508161.0,
+      "TCLFlag": "A",
+      "coveragePct": 99.99881927184495
+    },
+    "2010/661/181/eq": {
+      "identifiedTM": null,
+      "TCL": 0.0,
+      "TCLFlag": "E",
+      "coveragePct": null
+    },
+    "2010/661/181/iv": {
+      "identifiedTM": 5.0,
+      "TCL": 5.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2010/661/196/iv": {
+      "identifiedTM": null,
+      "TCL": 0.0,
+      "TCLFlag": "E",
+      "coveragePct": null
+    },
+    "2010/661/231/eq": {
+      "identifiedTM": 24492.0,
+      "TCL": 24491.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.00408313257931
+    },
+    "2010/661/231/iv": {
+      "identifiedTM": 1292197.0,
+      "TCL": 1292195.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.00015477540154
+    },
+    "2010/661/29/iv": {
+      "identifiedTM": 0.0,
+      "TCL": 0.0,
+      "TCLFlag": "A",
+      "coveragePct": null
+    },
+    "2010/661/59/eq": {
+      "identifiedTM": null,
+      "TCL": 0.0,
+      "TCLFlag": "X",
+      "coveragePct": null
+    },
+    "2010/661/59/iv": {
+      "identifiedTM": null,
+      "TCL": 0.0,
+      "TCLFlag": "X",
+      "coveragePct": null
+    },
+    "2010/661/68/eq": {
+      "identifiedTM": 1270.0,
+      "TCL": 1271.0,
+      "TCLFlag": "A",
+      "coveragePct": 99.9213217938631
+    },
+    "2010/661/68/iv": {
+      "identifiedTM": 481131.0,
+      "TCL": 481133.0,
+      "TCLFlag": "A",
+      "coveragePct": 99.99958431452426
+    },
+    "2017/661/196/iv": {
+      "identifiedTM": 1.0,
+      "TCL": 1.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2017/661/231/eq": {
+      "identifiedTM": 20322.0,
+      "TCL": 20321.99,
+      "TCLFlag": "A",
+      "coveragePct": 100.00004920777936
+    },
+    "2017/661/231/iv": {
+      "identifiedTM": 1218223.0,
+      "TCL": 1218220.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.00024626093808
+    },
+    "2017/661/68/eq": {
+      "identifiedTM": 676.68,
+      "TCL": 676.69,
+      "TCLFlag": "A",
+      "coveragePct": 99.99852221844566
+    },
+    "2017/661/68/iv": {
+      "identifiedTM": 396782.0,
+      "TCL": 396785.0,
+      "TCLFlag": "A",
+      "coveragePct": 99.99924392303136
+    },
+    "2024/661/196/iv": {
+      "identifiedTM": 2.0,
+      "TCL": 3.0,
+      "TCLFlag": "A",
+      "coveragePct": 66.66666666666667
+    },
+    "2024/661/231/eq": {
+      "identifiedTM": 157404.08999999997,
+      "TCL": 157404.07,
+      "TCLFlag": "A",
+      "coveragePct": 100.00001270615172
+    },
+    "2024/661/231/iv": {
+      "identifiedTM": 1134862.0,
+      "TCL": 1134862.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2024/661/59/eq": {
+      "identifiedTM": 0.0,
+      "TCL": 0.0,
+      "TCLFlag": "A",
+      "coveragePct": null
+    },
+    "2024/661/59/iv": {
+      "identifiedTM": 36.0,
+      "TCL": 36.0,
+      "TCLFlag": "A",
+      "coveragePct": 100.0
+    },
+    "2024/661/68/eq": {
+      "identifiedTM": 979.8499999999998,
+      "TCL": 980.78,
+      "TCLFlag": "A",
+      "coveragePct": 99.90517751177633
+    },
+    "2024/661/68/iv": {
+      "identifiedTM": 754102.0,
+      "TCL": 754105.0,
+      "TCLFlag": "A",
+      "coveragePct": 99.99960217741561
+    }
+  }
+}
