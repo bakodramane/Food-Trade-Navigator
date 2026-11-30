@@ -1,5 +1,11 @@
 {
   "siteName": "Food Trade Navigator",
   "heading": "Explore food trade",
-  "description": "Follow agricultural imports and exports across countries, commodities and years."
+  "description": "Follow agricultural imports and exports across countries, commodities and years.",
+  "translations": {
+    "fr": {
+      "heading": "Explorer le commerce alimentaire",
+      "description": "Suivez les importations et exportations agricoles par pays, produit et année."
+    }
+  }
 }

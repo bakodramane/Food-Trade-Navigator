@@ -1,132 +1,150 @@
 import './style.css';
 import branding from '../config/branding.json';
-import {csvCell, download, foodValid, manifestValid, partnersValid, read, regionsValid, totalsValid} from './data';
+import {csvCell, DataError, download, foodValid, manifestValid, partnersValid, read, regionsValid, totalsValid} from './data';
 import type {Key, Manifest, Partner, Total} from './data';
+import {defaultLocale, locales, localisedBranding, resolveLocale} from './i18n';
+import type {Locale} from './i18n';
 import {balance, concentration, exposure, foodRatios, growth, mirrorDiscrepancy, seriesGrowth, share, unitValue} from './metrics';
-import {colours, diverging, drawMap, exportSvg, loadWorld, negativeColour, svg} from './map';
+import {applyView, colours, diverging, drawMap, exportSvg, loadWorld, negativeColour, svg} from './map';
+import {attachNavigation, initialView, panBy, zoomAt} from './viewport';
+import type {View} from './viewport';
+
+const lang = resolveLocale(location.search);
+const t = locales[lang];
+const brand = localisedBranding(branding, lang);
+document.documentElement.lang = t.htmlLang;
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character =>
+  ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[character]!);
+// Interface strings are trusted constants, but escaping keeps the template safe if a translation adds markup characters.
+const h = (strings: TemplateStringsArray, ...values: string[]) =>
+  strings.reduce((html, part, index) => html + part + (index < values.length ? escapeHtml(values[index]) : ''), '');
+const languageQuery = () => {
+  const params = new URLSearchParams(location.search);
+  if (t.switchToLang === defaultLocale) params.delete('lang');
+  else params.set('lang', t.switchToLang);
+  return `?${params}`;
+};
 
 const root = document.querySelector<HTMLDivElement>('#app')!;
-root.innerHTML = `
+root.innerHTML = h`
 <header class="site-header">
-  <a class="brand" id="brand-link" href="#explore" aria-label="Food Trade Navigator home">
+  <a class="brand" id="brand-link" href="#explore" aria-label="${t.home(brand.siteName)}">
     <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#246346"/>
       <path d="M9 24c7 1 14-4 17-13-9 0-16 6-17 13Zm3 3c4-6 7-9 11-12" fill="none" stroke="#edf4e7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <strong id="brand-name">Food Trade Navigator</strong>
+    <strong id="brand-name">${brand.siteName}</strong>
   </a>
-  <nav aria-label="Main navigation"><a class="current" href="#explore">Explore</a><a href="#methodology">Methodology</a></nav>
-  <span class="source-tag"><i></i> FAOSTAT data</span>
+  <nav aria-label="${t.mainNavigation}"><a class="current" href="#explore">${t.navExplore}</a><a href="#methodology">${t.navMethodology}</a></nav>
+  <a id="language" class="language" href="${languageQuery()}" lang="${t.switchToLang}" hreflang="${t.switchToLang}" title="${t.switchToLabel}">${t.switchTo}</a>
+  <span class="source-tag"><i></i> ${t.sourceTag}</span>
 </header>
 <main id="explore">
   <section class="intro">
-    <div class="eyebrow"><span></span> GLOBAL AGRICULTURAL TRADE</div>
-    <h1 id="main-heading">Explore food trade</h1>
-    <p id="main-description">Follow agricultural imports and exports across countries, commodities and years.</p>
-    <div class="intro-actions"><button id="share" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5 9.5 6.5M5 10l-1 1a2 2 0 0 0 3 3l3-3a2 2 0 0 0 0-3m1-2 1-1a2 2 0 0 0-3-3L6 5a2 2 0 0 0 0 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg> <span>Share view</span></button><button id="reset" type="button">Reset filters</button></div>
+    <div class="eyebrow"><span></span> ${t.eyebrow}</div>
+    <h1 id="main-heading">${brand.heading}</h1>
+    <p id="main-description">${brand.description}</p>
+    <div class="intro-actions"><button id="share" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5 9.5 6.5M5 10l-1 1a2 2 0 0 0 3 3l3-3a2 2 0 0 0 0-3m1-2 1-1a2 2 0 0 0-3-3L6 5a2 2 0 0 0 0 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg> <span>${t.shareView}</span></button><button id="reset" type="button">${t.resetFilters}</button></div>
   </section>
 
-  <div id="status" role="status" aria-live="polite">Loading the FAOSTAT snapshot…</div>
-  <button id="retry" type="button" hidden>Retry loading</button>
+  <div id="status" role="status" aria-live="polite">${t.loadingSnapshot}</div>
+  <button id="retry" type="button" hidden>${t.retryLoading}</button>
 
   <div id="explorer" hidden>
-    <form class="filters" aria-label="Trade filters" autocomplete="off">
-      <label>Reporting country<input id="country" list="countries" spellcheck="false" placeholder="Search countries"><datalist id="countries"></datalist></label>
-      <label>Commodity<input id="commodity" list="commodities" spellcheck="false" placeholder="Search commodities"><datalist id="commodities"></datalist></label>
-      <div class="year-filter"><div><label for="year">Year</label><select id="year"></select></div><button id="animate-year" type="button" aria-pressed="false" aria-label="Animate years">▶</button></div>
-      <fieldset><legend>Trade flow</legend><div class="segments"><button type="button" data-flow="i">Imports</button><button type="button" data-flow="e">Exports</button></div></fieldset>
-      <fieldset><legend>Measure</legend><div class="segments"><button type="button" data-measure="v">Value</button><button type="button" data-measure="q">Quantity</button></div></fieldset>
+    <form class="filters" aria-label="${t.tradeFilters}" autocomplete="off">
+      <label>${t.reportingCountry}<input id="country" list="countries" spellcheck="false" placeholder="${t.searchCountries}"><datalist id="countries"></datalist></label>
+      <label>${t.commodity}<input id="commodity" list="commodities" spellcheck="false" placeholder="${t.searchCommodities}"><datalist id="commodities"></datalist></label>
+      <div class="year-filter"><div><label for="year">${t.year}</label><select id="year"></select></div><button id="animate-year" type="button" aria-pressed="false" aria-label="${t.animateYears}">▶</button></div>
+      <fieldset><legend>${t.tradeFlow}</legend><div class="segments"><button type="button" data-flow="i">${t.imports}</button><button type="button" data-flow="e">${t.exports}</button></div></fieldset>
+      <fieldset><legend>${t.measure}</legend><div class="segments"><button type="button" data-measure="v">${t.value}</button><button type="button" data-measure="q">${t.quantity}</button></div></fieldset>
     </form>
     <div class="workspace">
       <section class="card map-card" aria-labelledby="map-heading">
         <div class="map-header">
-          <div><h2 id="map-heading">Trade map</h2><p id="map-caption"></p></div>
-          <div class="segments"><button type="button" data-view="flows">Flows</button><button type="button" data-view="totals">Totals</button><button type="button" data-view="change">Change</button></div>
+          <div><h2 id="map-heading">${t.tradeMap}</h2><p id="map-caption"></p></div>
+          <div class="segments" role="group" aria-label="${t.mapViews}"><button type="button" data-view="flows">${t.viewFlows}</button><button type="button" data-view="totals">${t.viewTotals}</button><button type="button" data-view="change">${t.viewChange}</button></div>
         </div>
         <div class="map-canvas">
-          <svg id="map" viewBox="0 25 900 445" role="img" aria-label="Trade map. Use the reporting-country search and tables for a keyboard alternative."></svg>
-          <div class="map-controls" aria-label="Map zoom and pan">
-            <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
-            <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
-            <button type="button" id="map-reset" aria-label="Reset map position">⌂</button>
+          <svg id="map" viewBox="0 25 900 445" role="img" aria-label="${t.mapLabel}"></svg>
+          <div class="map-controls" role="group" aria-label="${t.mapControls}">
+            <button type="button" id="zoom-in" aria-label="${t.zoomIn}">+</button>
+            <button type="button" id="zoom-out" aria-label="${t.zoomOut}">−</button>
+            <button type="button" id="map-reset" aria-label="${t.resetMap}">⌂</button>
             <div class="pan-controls">
-              <button type="button" data-pan="up" aria-label="Pan up">↑</button>
-              <button type="button" data-pan="left" aria-label="Pan left">←</button>
-              <button type="button" data-pan="down" aria-label="Pan down">↓</button>
-              <button type="button" data-pan="right" aria-label="Pan right">→</button>
+              <button type="button" data-pan="up" aria-label="${t.panUp}">↑</button>
+              <button type="button" data-pan="left" aria-label="${t.panLeft}">←</button>
+              <button type="button" data-pan="down" aria-label="${t.panDown}">↓</button>
+              <button type="button" data-pan="right" aria-label="${t.panRight}">→</button>
             </div>
           </div>
-          <div id="map-error" hidden>Map unavailable. Use the tables below. <button id="retry-map" type="button">Retry map</button></div>
+          <div id="map-error" hidden>${t.mapUnavailable} <button id="retry-map" type="button">${t.retryMap}</button></div>
         </div>
-        <div class="map-footer"><div id="legend"></div><div class="map-links"><button type="button" id="map-svg">Download map (SVG)</button><a href="https://www.naturalearthdata.com/">Natural Earth boundaries</a></div></div>
+        <div class="map-footer"><div id="legend"></div><div class="map-links"><span class="map-hint">${t.mapHint}</span><button type="button" id="map-svg">${t.downloadMap}</button><a href="https://www.naturalearthdata.com/">${t.boundariesLink}</a></div></div>
       </section>
 
       <aside class="card profile" aria-labelledby="profile-country">
-        <div class="profile-top"><div class="eyebrow">COUNTRY PROFILE</div><h2 id="profile-country"></h2><p id="profile-item"></p></div>
+        <div class="profile-top"><div class="eyebrow">${t.countryProfile}</div><h2 id="profile-country"></h2><p id="profile-item"></p></div>
         <div id="national-figure"></div>
         <div id="summary" class="summary"></div>
-        <div class="ranking"><div class="ranking-heading"><h3 id="ranking-title"></h3><label>Show <select id="limit"><option>5</option><option selected>10</option><option>20</option></select></label></div>
+        <div class="ranking"><div class="ranking-heading"><h3 id="ranking-title"></h3><label>${t.show} <select id="limit"><option>5</option><option selected>10</option><option>20</option></select></label></div>
           <ol id="leaders"></ol>
           <p id="partner-detail" aria-live="polite"></p>
-          <a id="table-jump" href="#observations">View all observations <span aria-hidden="true">↓</span></a>
+          <a id="table-jump" href="#observations">${t.viewAllObservations} <span aria-hidden="true">↓</span></a>
         </div>
       </aside>
     </div>
 
     <div class="bottom-grid">
-      <section class="card analytics" aria-labelledby="trend-heading"><h2 id="trend-heading">Annual trend</h2><p id="trend-caption"></p><div id="trend"></div><p id="trend-summary" class="trend-summary"></p><details><summary>Annual values</summary><div id="trend-table"></div></details></section>
-      <section class="card analytics" aria-labelledby="coverage-heading"><h2 id="coverage-heading">Coverage and concentration</h2><p>How bilateral observations compare with the national series.</p><div id="coverage"></div></section>
+      <section class="card analytics" aria-labelledby="trend-heading"><h2 id="trend-heading">${t.annualTrend}</h2><p id="trend-caption"></p><div id="trend"></div><p id="trend-summary" class="trend-summary"></p><details><summary>${t.annualValues}</summary><div id="trend-table"></div></details></section>
+      <section class="card analytics" aria-labelledby="coverage-heading"><h2 id="coverage-heading">${t.coverageHeading}</h2><p>${t.coverageIntro}</p><div id="coverage"></div></section>
     </div>
 
     <div class="bottom-grid" id="extensions">
       <section class="card analytics" id="food-panel" hidden aria-labelledby="food-heading">
-        <h2 id="food-heading">Import dependency and self-sufficiency</h2><p id="food-caption"></p><div id="food-data"></div>
+        <h2 id="food-heading">${t.foodHeading}</h2><p id="food-caption"></p><div id="food-data"></div>
       </section>
       <section class="card analytics" id="scenario" hidden aria-labelledby="scenario-heading">
-        <h2 id="scenario-heading">Supplier exposure</h2><p>Estimate the direct loss from a hypothetical cut in imports from one supplier.</p>
-        <div class="scenario-inputs"><label>Supplier<select id="scenario-partner"></select></label><label for="scenario-reduction">Reduction <span id="scenario-percent">25%</span><input id="scenario-reduction" type="range" min="0" max="100" value="25"></label></div>
+        <h2 id="scenario-heading">${t.scenarioHeading}</h2><p>${t.scenarioIntro}</p>
+        <div class="scenario-inputs"><label>${t.supplier}<select id="scenario-partner"></select></label><label for="scenario-reduction">${t.reduction} <span id="scenario-percent">${t.percent('25')}</span><input id="scenario-reduction" type="range" min="0" max="100" value="25"></label></div>
         <div id="scenario-result" aria-live="polite"></div>
-        <p>Static scenario. It holds all other flows constant and excludes substitution, stocks and price effects.</p>
-        <details><summary>Other observed exporters</summary><div id="alternative-data"></div></details>
+        <p>${t.scenarioNote}</p>
+        <details><summary>${t.otherExporters}</summary><div id="alternative-data"></div></details>
       </section>
     </div>
 
     <details class="card analytics observations" id="regions" hidden>
-      <summary>Regional trade</summary><p id="regions-caption"></p><div id="region-data"></div>
+      <summary>${t.regionalTrade}</summary><p id="regions-caption"></p><div id="region-data"></div>
     </details>
 
     <section class="card analytics observations" id="mirror" hidden aria-labelledby="mirror-heading">
-      <h2 id="mirror-heading">Compare mirror declarations</h2><p id="mirror-caption"></p><div id="mirror-data"></div>
-      <p>Differences can reflect freight and insurance, timing, partner attribution or re-exports. The selected reporting perspective still determines the map and CSV.</p>
+      <h2 id="mirror-heading">${t.mirrorHeading}</h2><p id="mirror-caption"></p><div id="mirror-data"></div>
+      <p>${t.mirrorNote}</p>
     </section>
 
     <details class="card analytics observations" id="comparison">
-      <summary>Compare up to four countries</summary><p id="comparison-caption"></p>
+      <summary>${t.compareCountries}</summary><p id="comparison-caption"></p>
       <div class="compare-inputs">
-        <label>Country 2<select id="compare-2"></select></label>
-        <label>Country 3<select id="compare-3"></select></label>
-        <label>Country 4<select id="compare-4"></select></label>
+        <label>${t.countryNumber(2)}<select id="compare-2"></select></label>
+        <label>${t.countryNumber(3)}<select id="compare-3"></select></label>
+        <label>${t.countryNumber(4)}<select id="compare-4"></select></label>
       </div><div id="comparison-data"></div>
     </details>
 
     <section id="observations" class="card observations" aria-labelledby="table-heading">
-      <div class="table-header"><div><h2 id="table-heading">Trade observations</h2><p id="table-caption"></p></div><div class="download-actions"><button type="button" id="csv">Download CSV</button><button type="button" id="metadata">Metadata JSON</button><button type="button" id="brief">Country brief</button></div></div>
+      <div class="table-header"><div><h2 id="table-heading">${t.tradeObservations}</h2><p id="table-caption"></p></div><div class="download-actions"><button type="button" id="csv">${t.downloadCsv}</button><button type="button" id="metadata">${t.metadataJson}</button><button type="button" id="brief">${t.countryBrief}</button></div></div>
       <div id="table"></div>
     </section>
     <details id="portfolio" class="card analytics observations">
-      <summary>Pilot commodity portfolio</summary><p id="portfolio-caption"></p><div id="portfolio-data"></div>
+      <summary>${t.pilotPortfolio}</summary><p id="portfolio-caption"></p><div id="portfolio-data"></div>
     </details>
   </div>
 
   <section id="methodology" class="methodology" aria-labelledby="methodology-heading">
-    <h2 id="methodology-heading">Sources and methodology</h2>
+    <h2 id="methodology-heading">${t.methodologyHeading}</h2>
     <p id="vintage"></p>
-    <p>Imports run from partner to reporting country. Exports run from reporting country to partner. The map uses one FAOSTAT Detailed Trade Matrix reporting perspective at a time. Lines are schematic great-circle links between representative points. FAO may estimate or impute source values. National figures come from FAOSTAT Crops and livestock products and may differ from the bilateral sum.</p>
-    <p>Partner shares use the matching national total. Known-partner coverage sums identified current-country and territory observations, including those without map geometry. HHI uses the known-partner sum as its denominator. Concentration is withheld below 90% coverage, above 100%, or with negative partner values. Missing values are shown as unavailable. Zero is a reported numeric observation.</p>
-    <p>Value is nominal thousands of US dollars (1,000 USD). Quantities are tonnes (t). Matched unit values divide trade USD by positive tonnes from the same source records. Composition can change across countries and years. Rankings include numeric current-country and territory observations. Ties share rank and are ordered by FAOSTAT code. Historical, aggregate and special areas remain in the bilateral table and are excluded from country rankings and concentration. On the totals and change maps, hatching marks areas without an eligible observation and dark grey marks negative corrections. The selected country has an outline. The annual trend reports compound annual growth between the first and last numeric observations and states any missing intermediate years. Map downloads embed the title, legend, source, vintage and link.</p>
-    <p>Country boundaries are from Natural Earth and follow its default de facto depiction. The boundaries and names imply no position on legal status. This independent project uses public FAOSTAT statistics and carries no FAO endorsement.</p>
-    <p><a href="https://www.fao.org/faostat/en/#data/TM">FAOSTAT Detailed Trade Matrix</a> · <a href="https://www.fao.org/faostat/en/#data/TCL">FAOSTAT Crops and livestock products</a> · <a href="https://www.fao.org/contact-us/terms/db-terms-of-use/en/">FAO database terms</a></p>
+    <div id="methodology-text"></div>
+    <p><a href="https://www.fao.org/faostat/en/#data/TM">${t.linkTradeMatrix}</a> · <a href="https://www.fao.org/faostat/en/#data/TCL">${t.linkCropsLivestock}</a> · <a href="https://www.fao.org/contact-us/terms/db-terms-of-use/en/">${t.linkTerms}</a></p>
   </section>
 </main>
-<footer class="site-footer"><span id="footer-name">Food Trade Navigator</span><a href="https://github.com/bakodramane/Food-Trade-Navigator">Project repository ↗</a></footer>`;
+<footer class="site-footer"><span id="footer-name">${brand.siteName}</span><a href="https://github.com/bakodramane/Food-Trade-Navigator">${t.projectRepository}</a></footer>`;
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const country = get<HTMLInputElement>('country');
@@ -134,23 +152,24 @@ const commodity = get<HTMLInputElement>('commodity');
 const year = get<HTMLSelectElement>('year');
 const limit = get<HTMLSelectElement>('limit');
 const map = document.querySelector<SVGSVGElement>('#map')!;
-const number = new Intl.NumberFormat('en-GB', {maximumFractionDigits: 2});
-const compact = new Intl.NumberFormat('en-GB', {notation: 'compact', maximumFractionDigits: 2});
+const number = new Intl.NumberFormat(t.locale, {maximumFractionDigits: 2});
+const compact = new Intl.NumberFormat(t.locale, {notation: 'compact', maximumFractionDigits: 2});
+const collator = new Intl.Collator(t.locale);
 const format = (value: number | null | undefined, formatter = number) => value == null ? '—' : formatter.format(value);
-const pct = (value: number | null) => value === null ? '—' : `${format(value)}%`;
+const pct = (value: number | null) => value === null ? '—' : t.percent(format(value));
 const text = (id: string, value: string) => { get(id).textContent = value; };
-document.title = branding.siteName;
-get('brand-link').setAttribute('aria-label', branding.siteName + ' home');
-text('brand-name', branding.siteName);
-text('footer-name', branding.siteName);
-text('main-heading', branding.heading);
-text('main-description', branding.description);
+document.title = brand.siteName;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, value?: string, className?: string) => {
   const node = document.createElement(tag);
   if (value !== undefined) node.textContent = value;
   if (className) node.className = className;
   return node;
 };
+get('methodology-text').replaceChildren(...[...t.methodology, t.dataLabelsNote].filter(Boolean).map(paragraph => el('p', paragraph)));
+/** Translate data-layer errors; other errors keep their own message. */
+const errorText = (error: unknown) => error instanceof DataError ?
+  error.status === null ? t.unexpectedFormat(error.path) : t.couldNotLoad(error.path, error.status) :
+  error instanceof Error ? error.message : null;
 
 type State = {country: string; item: string; year: number; flow: 'i' | 'e'; measure: 'v' | 'q';
   view: 'flows' | 'totals' | 'change'; partner: string; scale: 'linear' | 'log'};
@@ -159,8 +178,7 @@ let manifest: Manifest;
 let state: State;
 let world: Awaited<ReturnType<typeof loadWorld>> | undefined;
 let active: AbortController | undefined;
-let zoom = 1;
-let pan: [number, number] = [0, 0];
+let mapView: View = initialView();
 let currentTotals: Total[] = [];
 let currentPartners: Partner[] = [];
 let previousTotals: Total[] = [];
@@ -168,11 +186,23 @@ let baselineYear: number | undefined;
 let yearTimer: number | undefined;
 let loaded: State | undefined;
 let legendSummary = '';
+const hhiFormat = new Intl.NumberFormat(t.locale, {minimumFractionDigits: 3, maximumFractionDigits: 3});
+/** Move or zoom the map in place; a full redraw is only needed when the data or filters change. */
+function setView(view: View) {
+  mapView = view;
+  applyView(map, view);
+}
 const defaults: State = {country: '59', item: '15', year: 0, flow: 'i', measure: 'v', view: 'flows', partner: '', scale: 'log'};
 const label = (code: string) => manifest.areas[code]?.label ?? code;
 const keyFor = (): Key => `${state.flow}${state.measure}`;
-const unit = () => state.measure === 'v' ? '1,000 USD' : 't';
-const flowName = () => state.flow === 'i' ? 'imports' : 'exports';
+const unit = () => state.measure === 'v' ? t.unitValue : t.unitQuantity;
+const flowName = () => t.flowName(state.flow);
+/** Query string for a state; the interface language rides along so shared links keep it. */
+function query(next: State, locale: Locale = lang) {
+  const params = new URLSearchParams(Object.entries(next).map(([key, value]) => [key, String(value)]));
+  if (locale !== defaultLocale) params.set('lang', locale);
+  return `?${params}`;
+}
 const availableYears = (item: string) => [...new Set([...(manifest.years.TM[item] ?? []), ...(manifest.years.TCL[item] ?? [])])].sort((a, b) => b - a);
 
 function validState(raw: Partial<State>): State {
@@ -198,8 +228,7 @@ function change(update: Partial<State>) {
   stopAnimation();
   if (Object.entries(update).every(([key, value]) => state[key as keyof State] === value)) return;
   state = validState({...state, ...update});
-  const params = new URLSearchParams(Object.entries(state).map(([key, value]) => [key, String(value)]));
-  history.pushState(null, '', `?${params}`);
+  history.pushState(null, '', query(state));
   void render();
 }
 
@@ -213,13 +242,13 @@ let wireUpDone = false;
 
 function search(input: HTMLInputElement, choices: [string, string][], onSelect: (code: string) => void) {
   const apply = () => {
-    const query = input.value.trim().toLocaleLowerCase('en-GB');
-    const match = choices.find(([, name]) => name.toLocaleLowerCase('en-GB') === query);
+    const typed = input.value.trim().toLocaleLowerCase(t.locale);
+    const match = choices.find(([, name]) => name.toLocaleLowerCase(t.locale) === typed);
     if (match) {
       input.setCustomValidity('');
       onSelect(match[0]);
     } else {
-      input.setCustomValidity('Choose a name from the search suggestions.');
+      input.setCustomValidity(t.chooseSuggestion);
       input.reportValidity();
     }
   };
@@ -241,13 +270,14 @@ function syncControls() {
   commodity.setCustomValidity('');
   options(year, availableYears(state.item).map(value => {
     const both = ['TM', 'TCL'].every(domain => manifest.years[domain as 'TM' | 'TCL'][state.item]?.includes(value));
-    return [String(value), `${value}${both ? '' : ' · partial'}`];
+    return [String(value), both ? String(value) : t.partialYear(value)];
   }));
   year.value = String(state.year);
   for (const key of ['flow', 'measure', 'view'] as const) {
     document.querySelectorAll<HTMLButtonElement>(`[data-${key}]`).forEach(button =>
       button.setAttribute('aria-pressed', String(button.dataset[key] === state[key])));
   }
+  get<HTMLAnchorElement>('language').href = query(state, t.switchToLang as Locale);
 }
 
 function tradeData() {
@@ -283,17 +313,17 @@ function updateMap() {
   const mapped = (code: string) => worldIds.has(manifest.areas[code]?.iso ?? '');
   const rendered = flows.filter(row => row.code !== state.country && mapped(row.code) && mapped(state.country));
   drawMap(map, {world, areas: manifest.areas, reporter: state.country, partner: state.partner,
-    flows: rendered, national: mapNational, totals, change: changeMode, importing: state.flow === 'i', scale: state.scale, zoom, pan,
+    flows: rendered, national: mapNational, totals, change: changeMode, importing: state.flow === 'i', scale: state.scale, view: mapView,
     describe: (code, mode) => {
       const row = (mode === 'bilateral' ? bilateral : national).find(candidate => candidate.code === code);
       const source = mode === 'bilateral' ? 'TM' : 'TCL';
       if (changeMode && mode === 'national') {
         const delta = mapNational.get(code);
         const previous = previousTotals.find(record => record[0] === code && record[1] === keyFor());
-        const result = delta === undefined ? 'Change unavailable' : `${format(delta)} ${unit()}`;
+        const result = delta === undefined ? t.changeUnavailable : `${format(delta)} ${unit()}`;
         return `${label(code)} · ${state.year - 1}–${state.year} · ${result} · FAOSTAT TCL${previous && row ? ` · ${sourceFlag('TCL', previous[3])} / ${sourceFlag('TCL', row.flag)}` : ''}`;
       }
-      return `${label(code)} · ${state.year} · ${row?.value == null ? 'Unavailable' : `${format(row.value)} ${unit()}`} · FAOSTAT ${source}${row ? ' · ' + sourceFlag(source, row.flag) : ''}`;
+      return `${label(code)} · ${state.year} · ${row?.value == null ? t.unavailable : `${format(row.value)} ${unit()}`} · FAOSTAT ${source}${row ? ' · ' + sourceFlag(source, row.flag) : ''}`;
     },
     onSelect: code => change({country: code, partner: ''}), onPartner: code => change({partner: code})});
   const legend = get('legend');
@@ -305,13 +335,13 @@ function updateMap() {
       steps.append(chip);
     });
     const max = Math.max(0, ...[...mapNational.values()].map(Math.abs));
-    const labels = [`Decrease above ${format(max / 2)}`, `Decrease up to ${format(max / 2)}`, 'No change',
-      `Increase up to ${format(max / 2)}`, `Increase above ${format(max / 2)}`];
+    const half = format(max / 2);
+    const labels = [t.legendDecreaseAbove(half), t.legendDecreaseUpTo(half), t.legendNoChange,
+      t.legendIncreaseUpTo(half), t.legendIncreaseAbove(half)];
     [...steps.children].forEach((chip, index) => { (chip as HTMLElement).title = `${labels[index]} ${unit()}`; });
-    const range = mapNational.size ?
-      `−${format(max)} to +${format(max)} ${unit()} · symmetric scale centred on zero` : 'No comparable previous-year observations';
+    const range = mapNational.size ? t.changeRange(format(max), unit()) : t.noComparable;
     legend.replaceChildren(steps, el('span', range), missingKey());
-    legendSummary = `${range}. Hatched: no comparable observation in both years.`;
+    legendSummary = t.changeSummary(range);
   } else if (totals) {
     const highest = Math.max(0, ...mapNational.values());
     const bounds = colours.map((_, index) => state.scale === 'log' ?
@@ -320,41 +350,41 @@ function updateMap() {
     colours.forEach((colour, index) => {
       const chip = el('i');
       chip.style.backgroundColor = colour;
-      chip.title = `${format(index ? bounds[index - 1] : 0)} to ${format(bounds[index])} ${unit()}`;
+      chip.title = t.chipRange(format(index ? bounds[index - 1] : 0), format(bounds[index]), unit());
       steps.append(chip);
     });
     const scale = el('select');
-    scale.setAttribute('aria-label', 'Totals colour scale');
-    options(scale, [['log', 'Logarithmic'], ['linear', 'Linear']]);
+    scale.setAttribute('aria-label', t.totalsScale);
+    options(scale, [['log', t.logarithmic], ['linear', t.linear]]);
     scale.value = state.scale;
     scale.addEventListener('change', () => change({scale: scale.value as State['scale']}));
-    const range = `0–${format(highest)} ${unit()} · breaks vary by view`;
+    const range = t.totalsRange(format(highest), unit());
     legend.replaceChildren(steps, el('span', range), missingKey());
     const negatives = [...mapNational.values()].filter(value => value < 0).length;
     if (negatives) {
       const key = el('span', undefined, 'legend-key');
       const chip = el('i');
       chip.style.backgroundColor = negativeColour;
-      key.append(chip, `Negative correction (${negatives})`);
+      key.append(chip, t.negativeCorrection(negatives));
       legend.append(key);
     }
     legend.append(scale);
-    legendSummary = `${range}. ${state.scale === 'log' ? 'Logarithmic, log(1 + x)' : 'Linear'} scale, five equal intervals. Hatched: no data.${negatives ? ' Dark grey: negative correction.' : ''}`;
+    legendSummary = t.totalsSummary(range, state.scale === 'log', negatives > 0);
   } else {
     const displayed = rendered.reduce((sum, row) => sum + row.value, 0);
     const denominator = identified.filter(row => row.value !== null);
     const omitted = denominator.length && denominator.every(row => row.value! >= 0) ?
       share(displayed, denominator.reduce((sum, row) => sum + row.value!, 0)) : null;
-    const links = `${rendered.length} mapped links · ${omitted === null ? 'omitted share unavailable' : `${pct(100 - omitted)} of identified trade omitted`}`;
+    const links = t.mappedLinks(rendered.length, omitted === null ? null : pct(100 - omitted));
     legend.replaceChildren(el('span', '⟶', 'line-key'), el('span', links));
-    if (bilateral.length && !mapped(state.country)) legend.append(el('span', '· Reporter has no map geometry'));
-    legendSummary = `${links}. Arrows point from ${state.flow === 'i' ? 'supplier to importer' : 'exporter to destination'}; width is proportional to the square root of the value. Lines are schematic links, not shipping routes.`;
+    if (bilateral.length && !mapped(state.country)) legend.append(el('span', t.noReporterGeometry));
+    legendSummary = t.flowsSummary(links, state.flow === 'i');
   }
 }
 
 function missingKey() {
   const key = el('span', undefined, 'legend-key');
-  key.append(el('i', undefined, 'legend-missing'), 'No data');
+  key.append(el('i', undefined, 'legend-missing'), t.noData);
   return key;
 }
 
@@ -362,12 +392,12 @@ function exportMap() {
   if (!world || loaded !== state) return;
   const vintage = `TM ${manifest.sources.TM.release.slice(0, 10)}, TCL ${manifest.sources.TCL.release.slice(0, 10)}`;
   const notes = [
-    `Legend: ${legendSummary}`,
-    `Source: FAO. FAOSTAT (${vintage}). Accessed ${manifest.retrieved?.slice(0, 10) ?? 'on an unrecorded date'}. ${manifest.licence}. Filtered and repackaged by ${branding.siteName}; no FAO endorsement.`,
-    'Boundaries: Natural Earth; boundaries and names imply no position on legal status.',
+    t.exportLegend(legendSummary),
+    t.exportSource(vintage, manifest.retrieved?.slice(0, 10) ?? null, manifest.licence, brand.siteName),
+    t.exportBoundaries,
     location.href,
   ];
-  if (manifest.fixture) notes.unshift('SYNTHETIC TEST FIXTURE. These figures are not official statistics.');
+  if (manifest.fixture) notes.unshift(t.syntheticExport);
   const title = `${get('map-heading').textContent} · ${label(state.country)}`;
   download(`faostat-map-${state.item}-${state.country}-${state.year}-${state.view}.svg`,
     exportSvg(map, title, get('map-caption').textContent ?? '', notes), 'image/svg+xml;charset=utf-8');
@@ -402,7 +432,7 @@ function makeTable(headers: string[], rows: (string | HTMLElement)[][], caption:
 }
 
 const sourceFlag = (domain: 'TM' | 'TCL', flag: string) =>
-  flag ? `${flag} · ${manifest.flags[domain][flag] ?? 'Unknown flag'}` : 'No flag';
+  flag ? `${flag} · ${manifest.flags[domain][flag] ?? t.unknownFlag}` : t.noFlag;
 
 function populate() {
   loaded = state;
@@ -413,20 +443,21 @@ function populate() {
   const imports = nationalValue(`i${state.measure}`);
   const exports = nationalValue(`e${state.measure}`);
   const stats = concentration(identified.map(row => row.value), chosen);
-  text('map-heading', state.view === 'change' ? 'Change since previous year' : totals ? 'National trade totals' : `Trade ${flowName()} map`);
+  text('map-heading', state.view === 'change' ? t.headingChange : totals ? t.headingTotals : t.headingFlows(flowName()));
   text('map-caption', `${manifest.items[state.item].label} · ${state.view === 'change' ? `${state.year - 1}–${state.year}` : state.year} · ${unit()} · FAOSTAT ${totals ? 'TCL' : 'TM'}`);
   text('profile-country', label(state.country));
-  text('profile-item', `${manifest.items[state.item].label} · ${state.year} · ${manifest.items[state.item].stage} commodity`);
+  const stage = manifest.items[state.item].stage;
+  text('profile-item', t.profileItem(manifest.items[state.item].label, state.year, t.stage[stage] ?? stage));
   const figure = get('national-figure');
-  figure.replaceChildren(el('span', `Total ${flowName()} · FAOSTAT TCL`), el('strong', format(chosen)),
-    el('small', `${unit()}${nationalTotal ? ' · ' + sourceFlag('TCL', nationalTotal.flag) : ' · unavailable'}`));
+  figure.replaceChildren(el('span', t.nationalFigure(flowName())), el('strong', format(chosen)),
+    el('small', `${unit()}${nationalTotal ? ' · ' + sourceFlag('TCL', nationalTotal.flag) : t.unavailableSuffix}`));
   if (nationalTotal?.note) figure.append(el('small', nationalTotal.note));
   const summary = get('summary');
   summary.replaceChildren();
-  metric(summary, 'Imports', format(imports, compact));
-  metric(summary, 'Exports', format(exports, compact));
-  metric(summary, 'Balance', format(balance(exports, imports), compact));
-  text('ranking-title', totals ? `Top ${state.flow === 'i' ? 'importers' : 'exporters'}` : state.flow === 'i' ? 'Top suppliers' : 'Top destinations');
+  metric(summary, t.imports, format(imports, compact));
+  metric(summary, t.exports, format(exports, compact));
+  metric(summary, t.balance, format(balance(exports, imports), compact));
+  text('ranking-title', totals ? state.flow === 'i' ? t.topImporters : t.topExporters : state.flow === 'i' ? t.topSuppliers : t.topDestinations);
   const leaders = get('leaders');
   leaders.replaceChildren();
   const max = Math.max(1, ranking[0]?.value ?? 0);
@@ -445,29 +476,29 @@ function populate() {
     li.append(button);
     leaders.append(li);
   });
-  if (!ranking.length) leaders.append(el('li', 'No numeric country observations for these filters.', 'empty'));
+  if (!ranking.length) leaders.append(el('li', t.noRanking, 'empty'));
   const selected = bilateral.find(row => row.code === state.partner);
   renderScenario(identified, chosen);
   text('partner-detail', !totals && selected ?
-    `${label(selected.code)} · ${format(selected.value)} ${unit()} · ${pct(share(selected.value, chosen))} of TCL · ${sourceFlag('TM', selected.flag)}` : '');
+    t.partnerDetail(label(selected.code), format(selected.value), unit(), pct(share(selected.value, chosen)), sourceFlag('TM', selected.flag)) : '');
 
   const coverage = get('coverage');
   coverage.replaceChildren();
-  metric(coverage, 'Known-partner coverage', pct(stats.coverage), stats.coverage !== null && stats.coverage > 100 ? 'TM exceeds the matching TCL total' : 'TM identified sum ÷ matching TCL total');
-  metric(coverage, 'Top three share', pct(stats.topThree), 'Combined share of the national total');
-  metric(coverage, 'Conditional HHI', stats.hhi === null ? '—' : stats.hhi.toFixed(3), 'Calculated among known partners');
+  metric(coverage, t.knownCoverage, pct(stats.coverage), stats.coverage !== null && stats.coverage > 100 ? t.coverageExceeds : t.coverageDetail);
+  metric(coverage, t.topThree, pct(stats.topThree), t.topThreeDetail);
+  metric(coverage, t.hhi, stats.hhi === null ? '—' : format(stats.hhi, hhiFormat), t.hhiDetail);
   const special = bilateral.filter(row => ['historical', 'special'].includes(manifest.areas[row.code]?.kind))
     .filter(row => row.value !== null);
-  metric(coverage, 'Historical and special partners', special.length ? format(special.reduce((sum, row) => sum + row.value!, 0)) + ' ' + unit() : '—', 'Excludes World and regional aggregates');
+  metric(coverage, t.specialPartners, special.length ? format(special.reduce((sum, row) => sum + row.value!, 0)) + ' ' + unit() : '—', t.specialDetail);
   const aggregate = national.find(row => row.code === '5000');
-  if (totals) metric(coverage, 'FAOSTAT World total', format(aggregate?.value) + ' ' + unit(), aggregate ? sourceFlag('TCL', aggregate.flag) : 'Unavailable');
+  if (totals) metric(coverage, t.worldTotal, format(aggregate?.value) + ' ' + unit(), aggregate ? sourceFlag('TCL', aggregate.flag) : t.unavailable);
 
   const data = totals ? national : bilateral;
-  text('table-caption', `${data.length} source rows · ${ranking.length} ranked countries and territories · ${unit()} · ${state.year} · FAOSTAT ${totals ? 'TCL' : 'TM'}`);
+  text('table-caption', t.tableCaption(data.length, ranking.length, unit(), state.year, totals ? 'TCL' : 'TM'));
   const table = get('table');
-  if (!data.length) table.replaceChildren(el('p', 'No observations for these filters.', 'empty'));
-  else table.replaceChildren(makeTable([totals ? 'Reporting area' : 'Trading partner', 'Area type', `Observation (${unit()})`, 'National share', 'FAOSTAT flag', 'Matched USD/t', ...(totals ? ['Source note'] : []),
-    ...(state.view === 'change' ? ['Previous year', 'Previous FAOSTAT flag', 'Change'] : [])],
+  if (!data.length) table.replaceChildren(el('p', t.noObservations, 'empty'));
+  else table.replaceChildren(makeTable([totals ? t.reportingArea : t.tradingPartner, t.areaType, t.observation(unit()), t.nationalShare, t.faostatFlag, t.matchedUnitValue, ...(totals ? [t.sourceNote] : []),
+    ...(state.view === 'change' ? [t.previousYear, t.previousFlag, t.change] : [])],
     data.map(row => {
       const action = el('button', label(row.code), 'text-button');
       action.type = 'button';
@@ -475,12 +506,12 @@ function populate() {
       const kind = manifest.areas[row.code]?.kind ?? 'unmapped';
       const prior = state.view === 'change' && baselineYear === state.year - 1 ?
         previousTotals.find(record => record[0] === row.code && record[1] === keyFor()) : undefined;
-      return [totals && !['country', 'historical'].includes(kind) ? label(row.code) : action, kind, format(row.value),
+      return [totals && !['country', 'historical'].includes(kind) ? label(row.code) : action, t.areaKind[kind] ?? kind, format(row.value),
         totals || kind !== 'country' ? '—' : pct(share(row.value, chosen)), sourceFlag(totals ? 'TCL' : 'TM', row.flag),
         observedUnitValue(row.code, totals), ...(totals ? [row.note ?? ''] : []),
-        ...(state.view === 'change' ? [format(prior?.[2]), prior ? sourceFlag('TCL', prior[3]) : 'Unavailable',
+        ...(state.view === 'change' ? [format(prior?.[2]), prior ? sourceFlag('TCL', prior[3]) : t.unavailable,
           format(balance(row.value, prior?.[2] ?? null))] : [])];
-    }), 'Trade observations'));
+    }), t.tradeObservations));
   get<HTMLButtonElement>('csv').disabled = !data.length;
   populateComparison();
   updateMap();
@@ -502,7 +533,7 @@ function observedUnitValue(code: string, totals: boolean) {
   const span = el('span', format(rate));
   if (rate !== null) {
     const domain = totals ? 'TCL' : 'TM';
-    span.title = `Value: ${sourceFlag(domain, value.flag)}. Quantity: ${sourceFlag(domain, quantity.flag)}.`;
+    span.title = t.unitValueTitle(sourceFlag(domain, value.flag), sourceFlag(domain, quantity.flag));
   }
   return span;
 }
@@ -521,17 +552,17 @@ function populateComparison() {
   });
   const maximum = Math.max(1, ...rows.map(row => row.comparison ?? 0));
   const body = get('comparison-data');
-  text('comparison-caption', `${manifest.items[state.item].label} · ${state.year} · ${unit()} · FAOSTAT TCL`);
-  body.replaceChildren(makeTable(['Reporter', 'Imports', 'Exports', 'Balance', `Relative ${flowName()}`, 'Import / export flags'],
+  text('comparison-caption', t.comparisonCaption(manifest.items[state.item].label, state.year, unit()));
+  body.replaceChildren(makeTable([t.reporter, t.imports, t.exports, t.balance, t.relative(flowName()), t.importExportFlags],
     rows.map(({code, comparison, imports, exports, totals}) => {
       const bar = el('meter');
       bar.max = maximum;
       bar.value = Math.max(0, comparison ?? 0);
-      bar.setAttribute('aria-label', `${label(code)} ${flowName()}`);
+      bar.setAttribute('aria-label', t.meterLabel(label(code), flowName()));
       return [label(code), format(imports), format(exports), format(balance(exports, imports)),
         comparison !== null && comparison >= 0 ? bar : '—',
-        totals.map(row => row ? sourceFlag('TCL', row[3]) : 'Unavailable').join(' / ')];
-    }), 'Compare country totals'));
+        totals.map(row => row ? sourceFlag('TCL', row[3]) : t.unavailable).join(' / ')];
+    }), t.compareTotals));
 }
 
 async function renderRegions(snapshot: State, signal: AbortSignal) {
@@ -541,19 +572,19 @@ async function renderRegions(snapshot: State, signal: AbortSignal) {
   if (!regions || !details.open) return;
   const key = keyFor();
   const unitLabel = unit();
-  text('regions-caption', `${manifest.items[snapshot.item].label} · ${snapshot.year} · ${flowName()} · ${unitLabel} · UN M49 regions and FAOSTAT TM/TCL`);
+  text('regions-caption', t.regionsCaption(manifest.items[snapshot.item].label, snapshot.year, flowName(), unitLabel));
   const body = get('region-data');
-  body.replaceChildren(el('p', 'Loading regional observations…'));
+  body.replaceChildren(el('p', t.loadingRegions));
   const group = regions.years[snapshot.item]?.includes(snapshot.year) ?
     await read(`data/regions/${snapshot.item}/${snapshot.year}.json`, regionsValid, signal) : null;
   if (signal.aborted || snapshot !== state) return;
   body.replaceChildren();
   const flows = group?.flows.filter(row => row[0] === key) ?? [];
   if (!group || !flows.length) {
-    body.append(el('p', 'No bilateral regional observations for these filters.'));
+    body.append(el('p', t.noRegions));
     return;
   }
-  const regionNames = Object.entries(regions.names).sort((a, b) => a[1].localeCompare(b[1]));
+  const regionNames = Object.entries(regions.names).sort((a, b) => collator.compare(a[1], b[1]));
   const rows = regionNames.map(([region, name]) => {
     const observed = flows.filter(row => row[1] === region);
     const within = observed.find(row => row[2] === region)?.[3] ?? null;
@@ -566,13 +597,13 @@ async function renderRegions(snapshot: State, signal: AbortSignal) {
       pct(eligible ? share(outsideSum, total) : null), pct(share(total, national?.[2] ?? null)),
       format(national?.[3])];
   });
-  const notes = el('p', 'Shares use mapped bilateral TM observations. Coverage compares their sum with the sum of available TCL country totals. The figures use one declaration perspective and exclude self-pairs and FAOSTAT aggregate records.');
-  body.append(makeTable(['Reporters in', 'Within region', 'Outside region', 'Within share', 'Outside share', 'TM / TCL coverage', 'TM reporters'],
-    rows, 'Regional trade shares'), notes);
+  const notes = el('p', t.regionsNote);
+  body.append(makeTable([t.reportersIn, t.withinRegion, t.outsideRegion, t.withinShare, t.outsideShare, t.regionCoverage, t.tmReporters],
+    rows, t.regionalShares), notes);
   const matrix = el('details');
-  matrix.append(el('summary', 'Trade by partner region'),
-    makeTable(['Reporting region', ...regionNames.map(([, name]) => name)], regionNames.map(([region, name]) =>
-      [name, ...regionNames.map(([partner]) => format(flows.find(row => row[1] === region && row[2] === partner)?.[3]))]), 'Regional matrix'));
+  matrix.append(el('summary', t.partnerRegions),
+    makeTable([t.reportingRegion, ...regionNames.map(([, name]) => name)], regionNames.map(([region, name]) =>
+      [name, ...regionNames.map(([partner]) => format(flows.find(row => row[1] === region && row[2] === partner)?.[3]))]), t.regionalMatrix));
   body.append(matrix);
 }
 
@@ -584,9 +615,9 @@ async function renderMirror(snapshot: State, signal: AbortSignal) {
   if (panel.hidden || !chosen) return;
   const importer = snapshot.flow === 'i' ? snapshot.country : partner;
   const exporter = snapshot.flow === 'e' ? snapshot.country : partner;
-  text('mirror-caption', `${label(exporter)} → ${label(importer)} · ${manifest.items[snapshot.item].label} · ${snapshot.year} · ${unit()} · FAOSTAT TM`);
+  text('mirror-caption', t.mirrorCaption(label(exporter), label(importer), manifest.items[snapshot.item].label, snapshot.year, unit()));
   const body = get('mirror-data');
-  body.replaceChildren(el('p', 'Loading counterpart observations…'));
+  body.replaceChildren(el('p', t.loadingCounterpart));
   const mirrorKey = `${snapshot.flow === 'i' ? 'e' : 'i'}${snapshot.measure}`;
   const counterpart = manifest.reporters[snapshot.item]?.includes(partner)
     ? await read(`data/partners/${snapshot.item}/${partner}.json`, partnersValid, signal) : [];
@@ -595,10 +626,10 @@ async function renderMirror(snapshot: State, signal: AbortSignal) {
   const imported = snapshot.flow === 'i' ? chosen : opposite;
   const exported = snapshot.flow === 'e' ? chosen : opposite;
   const difference = mirrorDiscrepancy(exported?.[3] ?? null, imported?.[3] ?? null);
-  body.replaceChildren(makeTable(['Importer declaration', 'Exporter declaration', 'Absolute difference', 'Symmetric relative difference'],
-    [[imported ? `${format(imported[3])} · ${sourceFlag('TM', imported[4])}` : 'Unavailable',
-      exported ? `${format(exported[3])} · ${sourceFlag('TM', exported[4])}` : 'Unavailable',
-      format(difference.absolute), pct(difference.relative)]], 'Mirror declarations'));
+  body.replaceChildren(makeTable([t.importerDeclaration, t.exporterDeclaration, t.absoluteDifference, t.relativeDifference],
+    [[imported ? `${format(imported[3])} · ${sourceFlag('TM', imported[4])}` : t.unavailable,
+      exported ? `${format(exported[3])} · ${sourceFlag('TM', exported[4])}` : t.unavailable,
+      format(difference.absolute), pct(difference.relative)]], t.mirrorDeclarations));
 }
 
 function renderScenario(identified: Datum[], total: number | null) {
@@ -615,18 +646,18 @@ function renderScenario(identified: Datum[], total: number | null) {
   const update = () => {
     const row = candidates.find(row => row.code === selected.value);
     const result = exposure(row?.value ?? null, Number(slider.value), total);
-    text('scenario-percent', slider.value + '%');
+    text('scenario-percent', t.percent(slider.value));
     const box = get('scenario-result');
     box.replaceChildren();
-    metric(box, 'Direct import loss', format(result.amount) + ' ' + unit(), row ? sourceFlag('TM', row.flag) : undefined);
-    metric(box, 'Share of national imports', pct(result.share), 'FAOSTAT TCL denominator');
+    metric(box, t.directLoss, format(result.amount) + ' ' + unit(), row ? sourceFlag('TM', row.flag) : undefined);
+    metric(box, t.nationalImportShare, pct(result.share), t.tclDenominator);
     const alternatives = currentTotals.filter(record => record[1] === `e${state.measure}` &&
       record[0] !== selected.value && record[0] !== state.country && manifest.areas[record[0]]?.kind === 'country' &&
       record[2] !== null && record[2] >= 0).sort((a, b) => b[2]! - a[2]! || a[0].localeCompare(b[0])).slice(0, 5);
-    const candidateTable = makeTable(['Reporter', `Observed exports (${unit()})`, 'FAOSTAT flag'],
-      alternatives.map(([code, , value, flag]) => [label(code), format(value), sourceFlag('TCL', flag)]), 'Observed alternative exporters');
-    get('alternative-data').replaceChildren(el('p', 'Observed national exports in FAOSTAT TCL. Export volume does not measure available capacity.'),
-      alternatives.length ? candidateTable : el('p', 'No eligible export totals for these filters.'));
+    const candidateTable = makeTable([t.reporter, t.observedExports(unit()), t.faostatFlag],
+      alternatives.map(([code, , value, flag]) => [label(code), format(value), sourceFlag('TCL', flag)]), t.alternativeExporters);
+    get('alternative-data').replaceChildren(el('p', t.alternativesNote),
+      alternatives.length ? candidateTable : el('p', t.noAlternatives));
   };
   selected.onchange = slider.oninput = update;
   update();
@@ -638,31 +669,34 @@ async function renderFoodBalances(snapshot: State, signal: AbortSignal) {
   const panel = get('food-panel');
   panel.hidden = !food || !product;
   if (!food || !product) return;
-  text('food-caption', `${product.label} · ${snapshot.year} · ${food.unit} · FAOSTAT FBS (${manifest.sources.FBS?.release.slice(0, 10)})`);
+  text('food-caption', t.foodCaption(product.label, snapshot.year, food.unit, manifest.sources.FBS?.release.slice(0, 10) ?? '—'));
   const body = get('food-data');
-  body.replaceChildren(el('p', 'Loading food balance quantities…'));
+  body.replaceChildren(el('p', t.loadingFood));
   const all = food.years[product.code]?.includes(snapshot.year) ?
     await read(`data/food-balances/${product.code}/${snapshot.year}.json`, foodValid, signal) : {};
   if (signal.aborted || snapshot !== state) return;
   const row = all[snapshot.country];
-  body.replaceChildren();
+  // Several traded forms (such as paddy and milled rice) can share one Food Balances group.
+  const sharing = Object.entries(food.products).filter(([code, other]) =>
+    code !== snapshot.item && other.code === product.code && manifest.items[code]).map(([code]) => manifest.items[code].label);
+  body.replaceChildren(el('p', t.foodGroupNote(product.label, manifest.items[snapshot.item].label, sharing), 'food-note'));
   if (!row) {
-    body.append(el('p', 'No Food Balances observation for this country and year.'));
+    body.append(el('p', t.noFood));
     return;
   }
   const {supply, dependency, selfSufficiency} = foodRatios(row.P?.[0] ?? null, row.M?.[0] ?? null, row.X?.[0] ?? null);
   const figures = el('div', undefined, 'food-metrics');
-  metric(figures, 'Import dependency', pct(dependency));
-  metric(figures, 'Self-sufficiency', pct(selfSufficiency));
+  metric(figures, t.importDependency, pct(dependency));
+  metric(figures, t.selfSufficiency, pct(selfSufficiency));
   body.append(figures);
-  if ((dependency ?? 0) > 100 || (selfSufficiency ?? 0) > 100) body.append(el('p', 'A ratio above 100% can occur when exports reduce apparent supply.'));
+  if ((dependency ?? 0) > 100 || (selfSufficiency ?? 0) > 100) body.append(el('p', t.ratioAbove100));
   const details = el('details');
-  details.append(el('summary', 'Quantities, flags and denominator'));
-  const fields = [['P', 'Production'], ['M', 'Imports'], ['X', 'Exports'], ['S', 'Domestic supply'], ['V', 'Stock variation']] as const;
-  const amounts = fields.map(([key, name]) => [name, format(row[key]?.[0]), food.flags[row[key]?.[1] ?? ''] ?? '—']);
-  amounts.push(['Apparent supply (P + M − X)', format(supply), 'Calculated']);
-  details.append(makeTable(['Food Balances element', food.unit, 'Source flag'], amounts, 'Food balance quantities'),
-    el('p', 'Both ratios divide by apparent supply when it is positive and all three inputs are nonnegative. Stock movements can make apparent supply differ from FAOSTAT domestic supply. Food-balance product groups can include processed equivalents. These ratios measure supply composition.'));
+  details.append(el('summary', t.foodQuantities));
+  const fields = ['P', 'M', 'X', 'S', 'V'] as const;
+  const amounts = fields.map(key => [t.foodElements[key], format(row[key]?.[0]), food.flags[row[key]?.[1] ?? ''] ?? '—']);
+  amounts.push([t.apparentSupply, format(supply), t.calculated]);
+  details.append(makeTable([t.foodElement, food.unit, t.sourceFlag], amounts, t.foodQuantitiesTable),
+    el('p', t.foodNote));
   body.append(details);
 }
 
@@ -671,21 +705,21 @@ async function renderPortfolio(snapshot: State, signal: AbortSignal) {
   if (!portfolio.open) return;
   const measure = `${snapshot.flow}${snapshot.measure}`;
   const body = get('portfolio-data');
-  text('portfolio-caption', `${label(snapshot.country)} · ${snapshot.year} · ${flowName()} · ${unit()} · FAOSTAT TCL`);
-  body.replaceChildren(el('p', 'Loading commodity totals…'));
+  text('portfolio-caption', t.portfolioCaption(label(snapshot.country), snapshot.year, flowName(), unit()));
+  body.replaceChildren(el('p', t.loadingPortfolio));
   const items = await Promise.all(Object.entries(manifest.items).map(async ([code, item]) => {
     const totals = await getTotals(code, snapshot.year, signal);
     const row = totals.find(row => row[0] === snapshot.country && row[1] === measure);
     return {code, item: item.label, value: row?.[2] ?? null, flag: row?.[3] ?? ''};
   }));
   if (signal.aborted || snapshot !== state) return;
-  items.sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity) || a.item.localeCompare(b.item));
-  body.replaceChildren(makeTable(['Commodity', unit(), 'FAOSTAT flag'], items.map(item => {
+  items.sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity) || collator.compare(a.item, b.item));
+  body.replaceChildren(makeTable([t.commodity, unit(), t.faostatFlag], items.map(item => {
     const button = el('button', item.item, 'text-button');
     button.type = 'button';
     button.addEventListener('click', () => change({item: item.code, partner: ''}));
     return [button, format(item.value), sourceFlag('TCL', item.flag)];
-  }), 'Pilot commodity portfolio'));
+  }), t.pilotPortfolio));
 }
 
 async function getTotals(item: string, period: number, signal: AbortSignal) {
@@ -695,10 +729,10 @@ async function getTotals(item: string, period: number, signal: AbortSignal) {
 
 async function renderTrend(snapshot: State, signal: AbortSignal) {
   const trend = get('trend');
-  trend.replaceChildren(el('p', 'Loading annual totals…'));
+  trend.replaceChildren(el('p', t.loadingAnnual));
   get('trend-table').replaceChildren();
   text('trend-summary', '');
-  text('trend-caption', `${label(snapshot.country)} · ${manifest.items[snapshot.item].label} · ${unit()} · FAOSTAT TCL`);
+  text('trend-caption', t.trendCaption(label(snapshot.country), manifest.items[snapshot.item].label, unit()));
   const years = availableYears(snapshot.item);
   const periods = Array.from({length: years[0] - years.at(-1)! + 1}, (_, index) => years.at(-1)! + index);
   const key = keyFor();
@@ -721,14 +755,14 @@ async function renderTrend(snapshot: State, signal: AbortSignal) {
   if (signal.aborted || snapshot !== state) return;
   const values = observations.flatMap(row => row.value === null ? [] : [row.value]);
   if (!values.length) {
-    trend.replaceChildren(el('p', 'No national series for these filters.'));
+    trend.replaceChildren(el('p', t.noSeries));
     return;
   }
   const low = Math.min(0, ...values);
   const high = Math.max(0, ...values);
   const x = (index: number) => 58 + index * 492 / Math.max(1, periods.length - 1);
   const y = (value: number) => 115 - 91 * (value - low) / (high - low || 1);
-  const chart = svg('svg', {viewBox: '0 0 572 146', role: 'img', 'aria-label': 'Annual trade totals with gaps for missing observations'});
+  const chart = svg('svg', {viewBox: '0 0 572 146', role: 'img', 'aria-label': t.trendChart});
   for (const value of new Set([low, (low + high) / 2, high])) {
     chart.append(svg('line', {x1: 58, x2: 550, y1: y(value), y2: y(value), class: 'chart-grid'}));
     const tick = svg('text', {x: 50, y: y(value) + 4, 'text-anchor': 'end', class: 'chart-label'});
@@ -754,13 +788,12 @@ async function renderTrend(snapshot: State, signal: AbortSignal) {
   });
   trend.replaceChildren(chart);
   const growthSummary = seriesGrowth(observations);
-  text('trend-summary', growthSummary.rate === null ? 'Compound annual growth unavailable: it needs positive first and last observations in different years.' :
-    `Compound annual growth ${growthSummary.start}–${growthSummary.end}: ${pct(growthSummary.rate)} a year` +
-    (growthSummary.missing ? ` · ${growthSummary.missing} missing intermediate ${growthSummary.missing === 1 ? 'year' : 'years'}, so the rate spans a gap` : ''));
-  get('trend-table').replaceChildren(makeTable(['Year', unit(), 'FAOSTAT flag', 'Year-on-year change', 'Known-partner coverage', 'Conditional HHI'],
+  text('trend-summary', growthSummary.rate === null || growthSummary.start === null || growthSummary.end === null ? t.cagrUnavailable :
+    t.cagr(growthSummary.start, growthSummary.end, pct(growthSummary.rate), growthSummary.missing));
+  get('trend-table').replaceChildren(makeTable([t.year, unit(), t.faostatFlag, t.yearOnYear, t.knownCoverage, t.hhi],
     observations.map(({period, value, flag, coverage, hhi}, index) =>
       [String(period), format(value), sourceFlag('TCL', flag), pct(growth(value, observations[index - 1]?.value ?? null)),
-        pct(coverage), hhi === null ? '—' : hhi.toFixed(3)]), 'Annual values'));
+        pct(coverage), hhi === null ? '—' : format(hhi, hhiFormat)]), t.annualValues));
 }
 
 async function render() {
@@ -777,7 +810,7 @@ async function render() {
     get('explorer').classList.add('loading');
     get('explorer').setAttribute('aria-busy', 'true');
     get<HTMLButtonElement>('csv').disabled = true;
-    text('status', 'Loading trade observations…');
+    text('status', t.loadingObservations);
   }
   try {
     if (needsLoad || needsBaseline) {
@@ -795,29 +828,29 @@ async function render() {
       else if (needsLoad) baselineYear = undefined;
     }
     populate();
-    text('status', manifest.fixture ? 'Synthetic test fixture. These figures are not official statistics.' :
+    text('status', manifest.fixture ? t.syntheticStatus :
       `${manifest.items[state.item].label} · ${state.year} · ${label(state.country)}`);
     get('explorer').classList.remove('loading');
     get('explorer').removeAttribute('aria-busy');
     void renderRegions(snapshot, signal).catch(() => {
-      if (!signal.aborted) text('region-data', 'Regional observations could not be loaded.');
+      if (!signal.aborted) text('region-data', t.regionsFailed);
     });
     void renderMirror(snapshot, signal).catch(() => {
-      if (!signal.aborted) text('mirror-data', 'Counterpart observations could not be loaded.');
+      if (!signal.aborted) text('mirror-data', t.counterpartFailed);
     });
     void renderFoodBalances(snapshot, signal).catch(() => {
-      if (!signal.aborted) text('food-data', 'Food Balances could not be loaded.');
+      if (!signal.aborted) text('food-data', t.foodFailed);
     });
     void renderPortfolio(snapshot, signal).catch(() => {
-      if (!signal.aborted) text('portfolio-data', 'Commodity totals could not be loaded.');
+      if (!signal.aborted) text('portfolio-data', t.portfolioFailed);
     });
     void renderTrend(snapshot, signal).catch(() => {
-      if (!signal.aborted) get('trend').replaceChildren(el('p', 'Annual totals could not be loaded.'));
+      if (!signal.aborted) get('trend').replaceChildren(el('p', t.annualFailed));
     });
   } catch (error) {
     if (signal.aborted) return;
     get('explorer').removeAttribute('aria-busy');
-    text('status', error instanceof Error ? error.message : 'Trade data could not be loaded.');
+    text('status', errorText(error) ?? t.tradeFailed);
     get('retry').hidden = false;
   }
 }
@@ -833,7 +866,7 @@ function exportData() {
     const domain = totals ? 'TCL' : 'TM';
     const reporter = totals ? row.code : state.country;
     const record = [`FAOSTAT ${domain}`, manifest.sources[domain].release, state.year, state.item,
-      manifest.items[state.item].label, flowName(), reporter, label(reporter), totals ? '' : row.code,
+      manifest.items[state.item].label, state.flow === 'i' ? 'imports' : 'exports', reporter, label(reporter), totals ? '' : row.code,
       totals ? '' : label(row.code), manifest.areas[row.code]?.kind ?? 'unmapped', row.value, state.measure === 'v' ? '1000 USD' : 't', row.flag, row.note ?? ''];
     if (state.view === 'change') {
       const baseline = previousTotals.find(total => total[0] === row.code && total[1] === keyFor());
@@ -850,7 +883,7 @@ function stopAnimation() {
   yearTimer = undefined;
   const toggle = get<HTMLButtonElement>('animate-year');
   toggle.setAttribute('aria-pressed', 'false');
-  toggle.setAttribute('aria-label', 'Animate years');
+  toggle.setAttribute('aria-label', t.animateYears);
   toggle.textContent = '▶';
 }
 
@@ -862,7 +895,7 @@ function toggleAnimation() {
   if (availableYears(state.item).length < 2) return;
   const toggle = get<HTMLButtonElement>('animate-year');
   toggle.setAttribute('aria-pressed', 'true');
-  toggle.setAttribute('aria-label', 'Pause year animation');
+  toggle.setAttribute('aria-label', t.pauseAnimation);
   toggle.textContent = 'Ⅱ';
   const period = matchMedia('(prefers-reduced-motion: reduce)').matches ? 4000 : 2200;
   yearTimer = window.setInterval(() => {
@@ -870,8 +903,7 @@ function toggleAnimation() {
     const years = availableYears(state.item).reverse();
     const next = years[(years.indexOf(state.year) + 1) % years.length];
     const update = {...state, year: next, partner: ''};
-    const params = new URLSearchParams(Object.entries(update).map(([key, value]) => [key, String(value)]));
-    history.replaceState(null, '', `?${params}`);
+    history.replaceState(null, '', query(update));
     state = update;
     void render();
   }, period);
@@ -885,7 +917,7 @@ function wireUp() {
     if (!active || loaded !== state) return;
     const signal = active.signal;
     void renderRegions(state, signal).catch(() => {
-      if (!signal.aborted) text('region-data', 'Regional observations could not be loaded.');
+      if (!signal.aborted) text('region-data', t.regionsFailed);
     });
   });
   search(country, countryOptions, code => change({country: code, partner: ''}));
@@ -898,7 +930,7 @@ function wireUp() {
   }
   for (const id of compareIds) {
     const select = get<HTMLSelectElement>(id);
-    options(select, [['', 'Choose a country'], ...countryOptions.filter(([code]) => manifest.areas[code].kind === 'country')]);
+    options(select, [['', t.chooseCountry], ...countryOptions.filter(([code]) => manifest.areas[code].kind === 'country')]);
     select.addEventListener('change', populateComparison);
   }
   get('comparison').addEventListener('toggle', populateComparison);
@@ -906,38 +938,35 @@ function wireUp() {
     if (active && loaded === state) {
       const signal = active.signal;
       void renderPortfolio(state, signal).catch(() => {
-        if (!signal.aborted) text('portfolio-data', 'Commodity totals could not be loaded.');
+        if (!signal.aborted) text('portfolio-data', t.portfolioFailed);
       });
     }
   });
   limit.addEventListener('change', () => { if (loaded === state) populate(); });
   get('reset').addEventListener('click', () => {
-    zoom = 1;
-    pan = [0, 0];
+    setView(initialView());
     change(defaults);
   });
   get('share').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(location.href);
-      text('status', 'Link copied to clipboard.');
+      text('status', t.linkCopied);
     } catch {
       const field = el('input');
       field.value = location.href;
       field.readOnly = true;
-      field.setAttribute('aria-label', 'Shareable link');
+      field.setAttribute('aria-label', t.shareableLink);
       get('status').replaceChildren(field);
       field.select();
     }
   });
-  get('zoom-in').addEventListener('click', () => { zoom = Math.min(5, zoom * 1.3); updateMap(); });
-  get('zoom-out').addEventListener('click', () => { zoom = Math.max(1, zoom / 1.3); updateMap(); });
-  get('map-reset').addEventListener('click', () => { zoom = 1; pan = [0, 0]; updateMap(); });
+  get('zoom-in').addEventListener('click', () => setView(zoomAt(mapView, 1.3)));
+  get('zoom-out').addEventListener('click', () => setView(zoomAt(mapView, 1 / 1.3)));
+  get('map-reset').addEventListener('click', () => setView(initialView()));
   const pans: Record<string, [number, number]> = {up: [0, 55], left: [55, 0], down: [0, -55], right: [-55, 0]};
-  document.querySelectorAll<HTMLButtonElement>('[data-pan]').forEach(button => button.addEventListener('click', () => {
-    const [x, y] = pans[button.dataset.pan!];
-    pan = [Math.max(-900, Math.min(900, pan[0] + x)), Math.max(-460, Math.min(460, pan[1] + y))];
-    updateMap();
-  }));
+  document.querySelectorAll<HTMLButtonElement>('[data-pan]').forEach(button => button.addEventListener('click', () =>
+    setView(panBy(mapView, ...pans[button.dataset.pan!]))));
+  attachNavigation(map, {get: () => mapView, set: setView});
   get('csv').addEventListener('click', exportData);
   get('map-svg').addEventListener('click', exportMap);
   get('brief').addEventListener('click', () => {
@@ -951,17 +980,17 @@ function wireUp() {
     const exports = totals('e');
     const ranked = identified.filter(row => row.value !== null).slice(0, 10);
     const lines = [`${label(state.country)} — ${name} — ${state.year}`, '',
-      `National imports: ${format(imports?.[2])} ${unit()} (${sourceFlag('TCL', imports?.[3] ?? '')})`,
-      `National exports: ${format(exports?.[2])} ${unit()} (${sourceFlag('TCL', exports?.[3] ?? '')})`,
-      `Balance: ${format(balance(exports?.[2] ?? null, imports?.[2] ?? null))} ${unit()}`,
-      `Known-partner coverage for ${flowName()}: ${pct(stats.coverage)}`,
-      `Conditional HHI: ${stats.hhi === null ? 'unavailable' : stats.hhi.toFixed(3)}`, '',
-      `Top identified partners for reporter-declared ${flowName()}`,
-      ...ranked.map(row => `- ${label(row.code)}: ${format(row.value)} ${unit()}, ${pct(share(row.value, total))} of national total (${sourceFlag('TM', row.flag)})`),
-      ...(ranked.length ? [] : ['No eligible partner observations.']), '',
-      `FAO FAOSTAT TM (${manifest.sources.TM.release}) and TCL (${manifest.sources.TCL.release})`,
-      `Retrieved: ${manifest.retrieved ?? 'unrecorded'}. ${manifest.licence}.`,
-      'Bilateral and national declarations may differ. Missing values are unavailable.', location.href];
+      t.briefImports(format(imports?.[2]), unit(), sourceFlag('TCL', imports?.[3] ?? '')),
+      t.briefExports(format(exports?.[2]), unit(), sourceFlag('TCL', exports?.[3] ?? '')),
+      t.briefBalance(format(balance(exports?.[2] ?? null, imports?.[2] ?? null)), unit()),
+      t.briefCoverage(flowName(), pct(stats.coverage)),
+      t.briefHhi(stats.hhi === null ? null : format(stats.hhi, hhiFormat)), '',
+      t.briefPartners(flowName()),
+      ...ranked.map(row => t.briefPartner(label(row.code), format(row.value), unit(), pct(share(row.value, total)), sourceFlag('TM', row.flag))),
+      ...(ranked.length ? [] : [t.briefNoPartners]), '',
+      t.briefSources(manifest.sources.TM.release, manifest.sources.TCL.release),
+      t.briefRetrieved(manifest.retrieved, manifest.licence),
+      t.briefCaveat, location.href];
     download(`country-brief-${state.country}-${state.item}-${state.year}.txt`, lines.join('\n'), 'text/plain;charset=utf-8');
   });
   get('metadata').addEventListener('click', () => download('faostat-metadata.json',
@@ -985,17 +1014,19 @@ async function init() {
     manifest = await read('data/manifest.json', manifestValid);
     state = fromUrl();
     countryOptions = Object.entries(manifest.areas).filter(([, area]) => ['country', 'historical'].includes(area.kind))
-      .map(([code, area]): [string, string] => [code, area.label]).sort((a, b) => a[1].localeCompare(b[1]));
+      .map(([code, area]): [string, string] => [code, area.label]).sort((a, b) => collator.compare(a[1], b[1]));
     itemOptions = Object.entries(manifest.items).map(([code, item]): [string, string] => [code, item.label])
-      .sort((a, b) => a[1].localeCompare(b[1]));
+      .sort((a, b) => collator.compare(a[1], b[1]));
     options(get('countries'), countryOptions.map(([, name]) => [name, name]));
     options(get('commodities'), itemOptions.map(([, name]) => [name, name]));
-    text('vintage', `FAO. FAOSTAT: Detailed Trade Matrix (${manifest.sources.TM.release.slice(0, 10)}) and Crops and livestock products (${manifest.sources.TCL.release.slice(0, 10)}). Accessed ${manifest.retrieved?.slice(0, 10) ?? 'on an unrecorded date'}. Licence: ${manifest.licence}. Filtered and repackaged for this explorer.`);
+    text('vintage', t.vintage(manifest.sources.TM.release.slice(0, 10), manifest.sources.TCL.release.slice(0, 10),
+      manifest.retrieved?.slice(0, 10) ?? null, manifest.licence));
     if (!wireUpDone) wireUp();
     void initMap();
     await render();
   } catch (error) {
-    text('status', error instanceof Error ? `${error.message}. A built FAOSTAT snapshot is required.` : 'Could not initialise the explorer.');
+    const message = errorText(error);
+    text('status', message === null ? t.initFailed : t.snapshotRequired(message));
     get('retry').hidden = false;
   }
 }

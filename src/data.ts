@@ -28,12 +28,24 @@ const key = /^(iv|iq|ev|eq)$/;
 const string = (value: unknown): value is string => typeof value === 'string';
 const numeric = (value: unknown) => value === null || (typeof value === 'number' && Number.isFinite(value));
 
+/** A failed or malformed data request; `status` is the HTTP status, or null for a format error. */
+export class DataError extends Error {
+  readonly path: string;
+  readonly status: number | null;
+  constructor(path: string, status: number | null) {
+    super(status === null ? `Unexpected format in ${path}` : `Could not load ${path} (HTTP ${status})`);
+    this.name = 'DataError';
+    this.path = path;
+    this.status = status;
+  }
+}
+
 export async function read<T>(path: string, valid: (value: unknown) => value is T, signal?: AbortSignal): Promise<T> {
   if (cache.has(path)) return cache.get(path) as T;
   const response = await fetch(import.meta.env.BASE_URL + path, {signal});
-  if (!response.ok) throw new Error(`Could not load ${path} (HTTP ${response.status})`);
+  if (!response.ok) throw new DataError(path, response.status);
   const value: unknown = await response.json();
-  if (!valid(value)) throw new Error(`Unexpected format in ${path}`);
+  if (!valid(value)) throw new DataError(path, null);
   if (cache.size >= 96) {
     const oldest = cache.keys().next().value;
     if (oldest !== undefined) cache.delete(oldest);

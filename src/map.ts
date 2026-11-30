@@ -2,6 +2,9 @@ import {geoEqualEarth, geoGraticule10, geoInterpolate, geoPath} from 'd3-geo';
 import type {FeatureCollection, Geometry, LineString} from 'geojson';
 import type {Area} from './data';
 import {read} from './data';
+import {wrapText} from './text';
+import {transform} from './viewport';
+import type {View} from './viewport';
 
 type Properties = {id: string; label: string; point: [number, number]};
 type World = FeatureCollection<Geometry, Properties>;
@@ -24,7 +27,7 @@ export const loadWorld = () => read('world.json', worldValid);
 type MapOptions = {
   world: World; areas: Record<string, Area>; reporter: string; partner: string;
   flows: {code: string; value: number}[]; national: Map<string, number>; totals: boolean;
-  change: boolean; importing: boolean; scale: string; zoom: number; pan: [number, number];
+  change: boolean; importing: boolean; scale: string; view: View;
   describe: (code: string, mode: "national" | "bilateral") => string;
   onSelect: (code: string) => void; onPartner: (code: string) => void;
 };
@@ -58,7 +61,7 @@ export function drawMap(root: SVGSVGElement, settings: MapOptions) {
   hatch.append(svg('rect', {width: 6, height: 6, fill: missingColour}),
     svg('line', {x1: 0, y1: 0, x2: 0, y2: 6, stroke: hatchColour, 'stroke-width': 2}));
   defs.append(hatch);
-  const layer = svg('g', {transform: `translate(${450 + settings.pan[0]} ${230 + settings.pan[1]}) scale(${settings.zoom}) translate(-450 -230)`});
+  const layer = svg('g', {class: 'viewport', transform: transform(settings.view)});
   root.replaceChildren(defs, layer);
   layer.append(svg('path', {d: path(geoGraticule10()) ?? '', class: 'graticule'}));
   const highest = Math.max(0, ...[...national.values()].map(value => change ? Math.abs(value) : value));
@@ -120,6 +123,12 @@ export function drawMap(root: SVGSVGElement, settings: MapOptions) {
   }
 }
 
+/** Move the rendered map without rebuilding it, so dragging and zooming stay responsive. */
+export function applyView(root: SVGSVGElement, view: View) {
+  root.querySelector(':scope > g.viewport')?.setAttribute('transform', transform(view));
+  root.classList.toggle('zoomed', view.zoom > 1);
+}
+
 /** Map styles inlined into exported SVGs, mirroring the on-screen stylesheet. */
 const exportStyles = `.graticule{stroke:#dae6dc;stroke-width:.65;fill:none}
 .country{stroke:#fafcf8;stroke-width:.65}.country.selected{stroke:#184a33;stroke-width:1.8}
@@ -135,7 +144,9 @@ export function exportSvg(root: SVGSVGElement, title: string, subtitle: string, 
   const [x, y, width, height] = (root.getAttribute('viewBox') ?? '0 25 900 445').split(' ').map(Number);
   const top = 48;
   const lineHeight = 15;
-  const bottom = 14 + notes.length * lineHeight;
+  // About 5.6 units per character at 10 units: wrap so long provenance notes stay inside the image.
+  const lines = notes.flatMap(note => wrapText(note, Math.floor((width - 24) / 5.6)));
+  const bottom = 14 + lines.length * lineHeight;
   const output = svg('svg', {viewBox: `${x} ${y - top} ${width} ${height + top + bottom}`,
     width, height: height + top + bottom});
   const style = svg('style');
@@ -148,7 +159,7 @@ export function exportSvg(root: SVGSVGElement, title: string, subtitle: string, 
     heading, detail);
   for (const child of root.children) output.append(child.cloneNode(true));
   output.querySelectorAll('title').forEach(node => node.remove());
-  notes.forEach((note, index) => {
+  lines.forEach((note, index) => {
     const line = svg('text', {x: x + 12, y: y + height + 14 + index * lineHeight, 'font-size': 10, class: 'source'});
     line.textContent = note;
     output.append(line);

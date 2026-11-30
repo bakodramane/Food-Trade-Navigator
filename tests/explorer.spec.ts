@@ -75,7 +75,7 @@ test('mobile layout, keyboard controls and automated accessibility review', asyn
   await page.keyboard.press('Enter');
   await expect(page.locator('#map > g')).toHaveAttribute('transform', /scale\(1.3\)/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  const results = await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  const results = await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   expect(results.violations).toEqual([]);
 });
 
@@ -92,6 +92,7 @@ test('food balances, supplier scenario and portfolio expose the selected measure
   await page.getByRole('region', {name: 'Pilot commodity portfolio'}).getByRole('button', {name: 'Rice (paddy)'}).click();
   await expect(page.locator('#map-caption')).toContainText('Rice (paddy)');
   await expect(page.locator('#food-caption')).toContainText('Rice and products');
+  await expect(page.locator('#food-data')).toContainText('not only Rice (paddy). The same group is shown for Rice; milled.');
 });
 
 test('map selection and an empty bilateral filter have a table alternative', async ({page}) => {

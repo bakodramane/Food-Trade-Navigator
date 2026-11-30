@@ -6,6 +6,7 @@ import unittest
 from zipfile import ZipFile
 
 from pipeline.__main__ import TM_HEADER, TCL_HEADER, area, build, member
+from pipeline.food_balances import PRODUCTS, SHARED_GROUPS, unreviewed_shared_groups
 from pipeline.validate import validate
 
 
@@ -80,6 +81,17 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(area("15", "'058", "Belgium-Luxembourg")["kind"], "historical")
         self.assertEqual(area("351", "'159", "China")["kind"], "aggregate")
         self.assertEqual(area("132", "'462", "Maldives")["iso"], "MDV")
+
+
+class FoodBalanceGroupTest(unittest.TestCase):
+    def test_shared_groups_are_reviewed(self):
+        self.assertEqual(unreviewed_shared_groups(), {})
+        self.assertEqual(SHARED_GROUPS, {"2807": ("27", "31")})
+        self.assertTrue(all(PRODUCTS[trade] == food for food, trades in SHARED_GROUPS.items() for trade in trades))
+
+    def test_new_shared_group_needs_review(self):
+        products = {**PRODUCTS, "28": "2807", "99": "2511"}
+        self.assertEqual(unreviewed_shared_groups(products), {"2807": ("27", "28", "31"), "2511": ("15", "99")})
 
 
 if __name__ == "__main__":
