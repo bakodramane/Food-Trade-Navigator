@@ -1,11 +1,16 @@
 import './style.css';
 import branding from '../config/branding.json';
-import {csvCell, DataError, download, foodValid, manifestValid, partnersValid, read, regionsValid, totalsValid} from './data';
+import {csvCell, DataError, download, downloadBlob, foodValid, manifestValid, partnersValid, read, regionsValid, totalsValid} from './data';
 import type {Key, Manifest, Partner, Total} from './data';
 import {defaultLocale, locales, localisedBranding, resolveLocale} from './i18n';
 import type {Locale} from './i18n';
 import {balance, concentration, exposure, foodRatios, growth, mirrorDiscrepancy, seriesGrowth, share, unitValue} from './metrics';
 import {applyView, colours, diverging, drawMap, exportSvg, loadWorld, negativeColour, svg} from './map';
+import {categorical, columnsTooltip, drawColumns, drawRace, otherColour} from './charts';
+import type {Entity} from './charts';
+import {recordingType, recordSvgFrames, videoExtension} from './recorder';
+import {colourSlots, ranked, rankingYear, ranks, raceRows, seriesFromPartners, seriesFromTotals, topCodes} from './topfive';
+import type {Series} from './topfive';
 import {matchChoice} from './text';
 import {attachNavigation, initialView, panBy, zoomAt} from './viewport';
 import type {View} from './viewport';
@@ -78,7 +83,7 @@ root.innerHTML = h`
           </div>
           <div id="map-error" hidden>${t.mapUnavailable} <button id="retry-map" type="button">${t.retryMap}</button></div>
         </div>
-        <div class="map-footer"><div id="legend"></div><div class="map-links"><span class="map-hint">${t.mapHint}</span><button type="button" id="map-svg">${t.downloadMap}</button><a href="https://www.naturalearthdata.com/">${t.boundariesLink}</a></div></div>
+        <div class="map-footer"><div id="legend"></div><div class="map-links"><span class="map-hint">${t.mapHint}</span><button type="button" id="map-labels" aria-pressed="true">${t.mapLabels}</button><button type="button" id="map-svg">${t.downloadMap}</button><button type="button" id="map-video" title="${t.recordVideoTitle}">${t.recordVideo}</button><a href="https://www.naturalearthdata.com/">${t.boundariesLink}</a></div></div>
       </section>
 
       <aside class="card profile" aria-labelledby="profile-country">
@@ -92,6 +97,18 @@ root.innerHTML = h`
         </div>
       </aside>
     </div>
+
+    <section class="card top-five" id="top-five" aria-labelledby="top-heading">
+      <div class="top-header">
+        <div><h2 id="top-heading">${t.topImportersTitle}</h2><p id="top-caption"></p></div>
+        <div class="segments" role="group" aria-label="${t.topChartType}"><button type="button" data-top="columns" aria-pressed="true">${t.topColumns}</button><button type="button" data-top="race" aria-pressed="false">${t.topRace}</button></div>
+      </div>
+      <div id="top-legend" class="top-legend" role="group" aria-label="${t.topLegend}"></div>
+      <div class="top-chart" tabindex="0" role="region" aria-label="${t.topChartRegion}"><svg id="top-chart" viewBox="0 0 900 250" role="img"></svg><div id="top-tip" class="chart-tip" hidden></div></div>
+      <div id="race-controls" class="race-controls" hidden><button type="button" id="race-play" aria-pressed="false" aria-label="${t.playRace}">▶</button><label for="race-year">${t.raceYear}</label><input id="race-year" type="range" step="1"><output id="race-output" for="race-year"></output></div>
+      <p id="top-note" class="top-note"></p>
+      <div class="top-footer"><details><summary>${t.topTable}</summary><div id="top-table"></div></details><div class="download-actions"><button type="button" id="top-svg">${t.downloadChart}</button><button type="button" id="top-csv">${t.topCsv}</button><button type="button" id="top-video" title="${t.recordChartTitle}">${t.recordChartVideo}</button></div></div>
+    </section>
 
     <div class="bottom-grid">
       <section class="card analytics" aria-labelledby="trend-heading"><h2 id="trend-heading">${t.annualTrend}</h2><p id="trend-caption"></p><div id="trend"></div><p id="trend-summary" class="trend-summary"></p><details><summary>${t.annualValues}</summary><div id="trend-table"></div></details></section>
@@ -202,6 +219,27 @@ let baselineYear: number | undefined;
 let yearTimer: number | undefined;
 let loaded: State | undefined;
 let legendSummary = '';
+/** Country names beside the dots and values beside the arrows; an interface preference, not part of the shared view. */
+let showLabels = true;
+/** Video type the browser can record, or null; and the recording in progress, if any. */
+const videoType = recordingType();
+let recording: AbortController | undefined;
+/** The "Top 5 over time" card: its data for the loaded view, chart type and race position. */
+type TopFive = {
+  snapshot: State;
+  series: Series;
+  years: number[];
+  rankYear: number | null;
+  slots: Map<string, number | null>;
+  source: 'TM' | 'TCL';
+  entities: Entity[];
+  max: number;
+};
+let topFive: TopFive | undefined;
+let topMode: 'columns' | 'race' = 'columns';
+let raceYear = 0;
+let raceTimer: number | undefined;
+const topChart = () => document.querySelector<SVGSVGElement>('#top-chart')!;
 const hhiFormat = new Intl.NumberFormat(t.locale, {minimumFractionDigits: 3, maximumFractionDigits: 3});
 /** Move or zoom the map in place; a full redraw is only needed when the data or filters change. */
 function setView(view: View) {
@@ -385,7 +423,7 @@ function updateMap() {
   const flows = ranking
     .slice(0, Number(limit.value))
     .filter(row => (row.value ?? 0) > 0)
-    .map(row => ({code: row.code, value: row.value!}));
+    .map(row => ({code: row.code, value: row.value!, name: label(row.code), valueText: format(row.value, compact)}));
   const totals = state.view !== 'flows';
   const changeMode = state.view === 'change';
   const mapNational = new Map(
@@ -406,6 +444,9 @@ function updateMap() {
     reporter: state.country,
     partner: state.partner,
     flows: rendered,
+    labels: showLabels,
+    reporterName: label(state.country),
+    avoid: () => [...document.querySelectorAll('.map-controls')],
     national: mapNational,
     totals,
     change: changeMode,
@@ -427,6 +468,7 @@ function updateMap() {
     onPartner: code => change({partner: code}),
   });
   const legend = get('legend');
+  get('map-labels').hidden = totals;
   if (changeMode) {
     const steps = el('span', undefined, 'legend-steps');
     diverging.forEach(colour => {
@@ -493,8 +535,10 @@ function updateMap() {
         : null;
     const links = t.mappedLinks(rendered.length, omitted === null ? null : pct(100 - omitted));
     legend.replaceChildren(el('span', '⟶', 'line-key'), el('span', links));
+    const labelled = showLabels && rendered.length > 0;
+    if (labelled) legend.append(el('span', t.arrowLabels(unit())));
     if (bilateral.length && !mapped(state.country)) legend.append(el('span', t.noReporterGeometry));
-    legendSummary = t.flowsSummary(links, state.flow === 'i');
+    legendSummary = t.flowsSummary(links, state.flow === 'i') + (labelled ? ` ${t.arrowLabels(unit())}.` : '');
   }
 }
 
@@ -504,8 +548,8 @@ function missingKey() {
   return key;
 }
 
-function exportMap() {
-  if (!world || loaded !== state) return;
+/** The map as a standalone SVG with title, caption, legend and provenance; `stamp` marks a video frame's year. */
+function mapSvg(stamp?: string) {
   const vintage = `TM ${manifest.sources.TM.release.slice(0, 10)}, TCL ${manifest.sources.TCL.release.slice(0, 10)}`;
   const notes = [
     t.exportLegend(legendSummary),
@@ -515,11 +559,364 @@ function exportMap() {
   ];
   if (manifest.fixture) notes.unshift(t.syntheticExport);
   const title = `${get('map-heading').textContent} · ${label(state.country)}`;
-  download(
-    `faostat-map-${state.item}-${state.country}-${state.year}-${state.view}.svg`,
-    exportSvg(map, title, get('map-caption').textContent ?? '', notes),
-    'image/svg+xml;charset=utf-8',
+  return exportSvg(map, title, get('map-caption').textContent ?? '', notes, {stamp});
+}
+
+function exportMap() {
+  if (!world || loaded !== state) return;
+  download(`faostat-map-${state.item}-${state.country}-${state.year}-${state.view}.svg`, mapSvg(), 'image/svg+xml;charset=utf-8');
+}
+
+/** Lock the filters, view and chart controls while frames are captured, so every frame shows the same view. */
+function setRecordingControls(active: boolean, id: 'map-video' | 'top-video') {
+  const names = {'map-video': t.recordVideo, 'top-video': t.recordChartVideo};
+  for (const [key, name] of Object.entries(names)) {
+    const button = get<HTMLButtonElement>(key);
+    if (key === id) button.textContent = active ? t.stopRecording : name;
+    else button.disabled = active || !videoType;
+  }
+  for (const node of [
+    document.querySelector<HTMLElement>('form.filters'),
+    document.querySelector<HTMLElement>('.map-header .segments'),
+    document.querySelector<HTMLElement>('.top-header .segments'),
+    get('map-labels'),
+    get('race-controls'),
+  ])
+    if (node) node.inert = active;
+}
+
+async function showState(next: State) {
+  state = next;
+  history.replaceState(null, '', query(state));
+  await render();
+}
+
+/**
+ * Record the current view year by year as a video. Frames are prepared first by stepping through
+ * the years (as the animation does), then the user's view is restored while the video is encoded
+ * in real time. Stopping, changing the view or hiding the tab cancels and discards the recording.
+ */
+async function recordMap() {
+  if (recording) {
+    recording.abort('stopped');
+    return;
+  }
+  if (!videoType || !world || loaded !== state) return;
+  stopAnimation();
+  const controller = new AbortController();
+  recording = controller;
+  const {signal} = controller;
+  const original = state;
+  const years = availableYears(state.item).slice().reverse();
+  setRecordingControls(true, 'map-video');
+  let restored = false;
+  try {
+    const frames: string[] = [];
+    for (const [index, year] of years.entries()) {
+      text('status', t.preparingFrames(year, index + 1, years.length));
+      await showState({...original, year, partner: ''});
+      if (signal.aborted) throw signal.reason;
+      if (loaded !== state) throw new Error('Frame not rendered');
+      frames.push(mapSvg(String(year)));
+    }
+    await showState(original);
+    restored = true;
+    const blob = await recordSvgFrames(frames, {
+      type: videoType,
+      signal,
+      onFrame: index => text('status', t.recordingFrame(years[index], index + 1, years.length)),
+    });
+    const filename = `faostat-map-animation-${original.item}-${original.country}-${original.view}-${years[0]}-${years.at(-1)}.${videoExtension(videoType)}`;
+    downloadBlob(filename, blob);
+    text('status', t.recordingSaved(filename));
+  } catch {
+    // A change of view supersedes the recording and keeps the new view; otherwise restore the original.
+    const superseded = signal.reason === 'superseded';
+    if (!restored && !superseded) await showState(original);
+    text('status', signal.aborted ? (superseded ? t.recordingCancelled : t.recordingStopped) : t.recordingFailed);
+  } finally {
+    if (recording === controller) recording = undefined;
+    setRecordingControls(false, 'map-video');
+  }
+}
+
+const topEntity = (code: string): Entity => {
+  const slot = topFive?.slots.get(code);
+  return {code, name: label(code), colour: slot == null ? otherColour : categorical[slot]};
+};
+
+/** Load the series behind the "Top 5 over time" card: partners in the Flows view, reporters otherwise. */
+async function renderTopFive(snapshot: State, signal: AbortSignal) {
+  const flows = snapshot.view === 'flows';
+  const key = keyFor();
+  const years = availableYears(snapshot.item).slice().reverse();
+  const isCountry = (code: string) => manifest.areas[code]?.kind === 'country';
+  let series: Series;
+  if (flows) series = seriesFromPartners(currentPartners, key, code => isCountry(code) && code !== snapshot.country);
+  else {
+    if (!topFive || topFive.source !== 'TCL') text('top-note', t.loadingTop);
+    const partitions = await Promise.all(years.map(async year => [year, await getTotals(snapshot.item, year, signal)] as const));
+    if (signal.aborted || snapshot !== state) return;
+    series = seriesFromTotals(new Map(partitions), key, isCountry);
+  }
+  const previous = topFive?.snapshot;
+  // Keep the race moving smoothly when only the year changed, as during playback.
+  const sameSeries =
+    !!previous && (['item', 'country', 'view', 'flow', 'measure'] as const).every(field => previous[field] === snapshot[field]);
+  const rankYear = rankingYear(series, years, snapshot.year);
+  topFive = {
+    snapshot,
+    series,
+    years,
+    rankYear,
+    slots: rankYear === null ? new Map() : colourSlots(series, years, rankYear),
+    source: flows ? 'TM' : 'TCL',
+    entities: [],
+    max: Math.max(0, ...years.map(year => ranked(series, year)[0]?.value ?? 0)),
+  };
+  topFive.entities = rankYear === null ? [] : topCodes(series, rankYear).map(topEntity);
+  stopRace();
+  raceYear = snapshot.year;
+  drawTopFive(sameSeries && topMode === 'race');
+}
+
+function topTitle(data: TopFive) {
+  const importing = data.snapshot.flow === 'i';
+  if (data.source === 'TM') return (importing ? t.topSuppliersTitle : t.topDestinationsTitle)(label(data.snapshot.country));
+  return importing ? t.topImportersTitle : t.topExportersTitle;
+}
+
+function drawTopFive(animate: boolean) {
+  const data = topFive;
+  if (!data) return;
+  const {snapshot, entities, years, series} = data;
+  text('top-heading', topTitle(data));
+  text('top-caption', t.topCaption(manifest.items[snapshot.item].label, data.rankYear ?? snapshot.year, unit(), data.source));
+  document
+    .querySelectorAll<HTMLButtonElement>('[data-top]')
+    .forEach(button => button.setAttribute('aria-pressed', String(button.dataset.top === topMode)));
+  const chart = topChart();
+  chart.setAttribute('aria-label', t.topChartLabel(topTitle(data)));
+  const empty = !entities.length;
+  for (const id of ['top-svg', 'top-csv']) get<HTMLButtonElement>(id).disabled = empty;
+  get<HTMLButtonElement>('top-video').disabled = empty || !videoType || (!!recording && get('top-video').textContent !== t.stopRecording);
+  get('race-controls').hidden = empty || topMode !== 'race';
+  if (empty) {
+    chart.replaceChildren();
+    get('top-legend').replaceChildren();
+    get('top-table').replaceChildren();
+    text('top-note', t.topEmpty);
+    return;
+  }
+  const selected = data.source === 'TM' ? snapshot.partner : snapshot.country;
+  get('top-legend').replaceChildren(
+    ...entities.map(entity => {
+      const button = el('button');
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(entity.code === selected));
+      const swatch = el('i');
+      swatch.style.backgroundColor = entity.colour;
+      button.append(swatch, entity.name);
+      button.addEventListener('click', () => change(data.source === 'TM' ? {partner: entity.code} : {country: entity.code, partner: ''}));
+      return button;
+    }),
   );
+  const fallback = data.rankYear !== snapshot.year && data.rankYear !== null ? `${t.topFallback(snapshot.year, data.rankYear)} ` : '';
+  text('top-note', fallback + (topMode === 'columns' ? t.topColumnsNote : t.topRaceNote));
+  if (topMode === 'columns') drawColumns(chart, {years, highlight: snapshot.year, entities, series, tick: value => format(value, compact)});
+  else drawRaceYear(animate);
+  const codes = [...data.slots.keys()];
+  get('top-table').replaceChildren(
+    makeTable(
+      [t.year, ...codes.map(label)],
+      years.map(year => [String(year), ...codes.map(code => format(series.get(code)?.get(year)?.value))]),
+      t.topTable,
+    ),
+  );
+}
+
+function describeTop(code: string, year: number) {
+  const observation = topFive?.series.get(code)?.get(year);
+  const domain = topFive?.source ?? 'TM';
+  return `${label(code)} · ${year} · ${observation?.value == null ? t.unavailable : `${format(observation.value)} ${unit()}`} · FAOSTAT ${domain}${observation ? ' · ' + sourceFlag(domain, observation.flag) : ''}`;
+}
+
+function drawRaceYear(animate: boolean, year = raceYear, root = topChart()) {
+  const data = topFive!;
+  const slider = get<HTMLInputElement>('race-year');
+  slider.min = String(data.years[0]);
+  slider.max = String(data.years.at(-1));
+  slider.value = String(year);
+  text('race-output', String(year));
+  drawRace(
+    root,
+    {
+      rows: raceRows(data.series, year),
+      year,
+      max: data.max,
+      count: 5,
+      entity: topEntity,
+      value: value => format(value, compact),
+      describe: describeTop,
+      empty: t.raceEmpty(year),
+    },
+    animate,
+  );
+}
+
+function stopRace() {
+  window.clearInterval(raceTimer);
+  raceTimer = undefined;
+  const button = get<HTMLButtonElement>('race-play');
+  button.setAttribute('aria-pressed', 'false');
+  button.setAttribute('aria-label', t.playRace);
+  button.textContent = '▶';
+}
+
+/** Play the race from the current year to the last; a finished race restarts from the first year. */
+function toggleRace() {
+  if (raceTimer !== undefined) return stopRace();
+  const years = topFive?.years ?? [];
+  if (years.length < 2) return;
+  window.clearInterval(yearTimer);
+  if (raceYear >= years.at(-1)!) {
+    raceYear = years[0];
+    drawRaceYear(false);
+  }
+  const button = get<HTMLButtonElement>('race-play');
+  button.setAttribute('aria-pressed', 'true');
+  button.setAttribute('aria-label', t.pauseRace);
+  button.textContent = 'Ⅱ';
+  const period = matchMedia('(prefers-reduced-motion: reduce)').matches ? 2500 : 1500;
+  raceTimer = window.setInterval(() => {
+    const next = years[years.indexOf(raceYear) + 1];
+    if (next === undefined) return stopRace();
+    raceYear = next;
+    drawRaceYear(true);
+    if (next === years.at(-1)) stopRace();
+  }, period);
+}
+
+/** The chart as a standalone SVG with title, caption, legend and provenance, for one year. */
+function topSvg(year: number) {
+  const data = topFive!;
+  const root = topChart();
+  if (topMode === 'columns')
+    drawColumns(root, {
+      years: data.years,
+      highlight: year,
+      entities: data.entities,
+      series: data.series,
+      tick: value => format(value, compact),
+      legend: true,
+    });
+  else drawRaceYear(false, year, root);
+  const release = manifest.sources[data.source].release.slice(0, 10);
+  const notes = [
+    get('top-note').textContent ?? '',
+    t.exportSource(`${data.source} ${release}`, manifest.retrieved?.slice(0, 10) ?? null, manifest.licence, brand.siteName),
+    location.href,
+  ];
+  if (manifest.fixture) notes.unshift(t.syntheticExport);
+  return exportSvg(root, topTitle(data), get('top-caption').textContent ?? '', notes);
+}
+
+const topScope = (data: TopFive) => (data.source === 'TM' ? `${data.snapshot.country}-partners` : 'countries');
+
+function exportTopSvg() {
+  const data = topFive;
+  if (!data || data.snapshot !== state || !data.entities.length) return;
+  const year = topMode === 'race' ? raceYear : state.year;
+  const image = topSvg(year);
+  drawTopFive(false);
+  download(`faostat-top5-${topMode}-${state.item}-${topScope(data)}-${keyFor()}-${year}.svg`, image, 'image/svg+xml;charset=utf-8');
+}
+
+function exportTopCsv() {
+  const data = topFive;
+  if (!data || data.snapshot !== state || !data.entities.length) return;
+  const flows = data.source === 'TM';
+  const rows: (string | number | null)[][] = [
+    [
+      'source',
+      'release',
+      'item_code',
+      'item',
+      'direction',
+      'reporter_code',
+      'reporter',
+      'year',
+      'rank_in_year',
+      'area_code',
+      'area',
+      'value',
+      'unit',
+      'flag',
+      'top5_in_ranking_year',
+    ],
+  ];
+  const chosen = new Set(data.entities.map(entity => entity.code));
+  for (const year of data.years) {
+    const order = ranks(data.series, year);
+    for (const code of data.slots.keys()) {
+      const observation = data.series.get(code)?.get(year);
+      rows.push([
+        `FAOSTAT ${data.source}`,
+        manifest.sources[data.source].release,
+        state.item,
+        manifest.items[state.item].label,
+        state.flow === 'i' ? 'imports' : 'exports',
+        flows ? state.country : '',
+        flows ? label(state.country) : '',
+        year,
+        order.get(code) ?? null,
+        code,
+        label(code),
+        observation?.value ?? null,
+        state.measure === 'v' ? '1000 USD' : 't',
+        observation?.flag ?? '',
+        chosen.has(code) ? 'yes' : 'no',
+      ]);
+    }
+  }
+  download(
+    `faostat-top5-${state.item}-${topScope(data)}-${keyFor()}-${data.years[0]}-${data.years.at(-1)}.csv`,
+    '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n',
+    'text/csv;charset=utf-8',
+  );
+}
+
+/** Record the chart year by year as a video: columns move their year band, the race re-ranks. */
+async function recordTop() {
+  if (recording) {
+    recording.abort('stopped');
+    return;
+  }
+  const data = topFive;
+  if (!videoType || !data || data.snapshot !== state || !data.entities.length) return;
+  stopAnimation();
+  const controller = new AbortController();
+  recording = controller;
+  const {signal} = controller;
+  setRecordingControls(true, 'top-video');
+  try {
+    const frames = data.years.map(topSvg);
+    drawTopFive(false);
+    const blob = await recordSvgFrames(frames, {
+      type: videoType,
+      signal,
+      onFrame: index => text('status', t.recordingFrame(data.years[index], index + 1, data.years.length)),
+    });
+    const filename = `faostat-top5-${topMode}-${state.item}-${topScope(data)}-${keyFor()}-${data.years[0]}-${data.years.at(-1)}.${videoExtension(videoType)}`;
+    downloadBlob(filename, blob);
+    text('status', t.recordingSaved(filename));
+  } catch {
+    drawTopFive(false);
+    text('status', signal.aborted ? (signal.reason === 'superseded' ? t.recordingCancelled : t.recordingStopped) : t.recordingFailed);
+  } finally {
+    if (recording === controller) recording = undefined;
+    setRecordingControls(false, 'top-video');
+  }
 }
 
 function metric(parent: HTMLElement, name: string, value: string, detail?: string) {
@@ -1109,6 +1506,9 @@ async function render() {
     void renderTrend(snapshot, signal).catch(() => {
       if (!signal.aborted) get('trend').replaceChildren(el('p', t.annualFailed));
     });
+    void renderTopFive(snapshot, signal).catch(() => {
+      if (!signal.aborted) text('top-note', t.topFailed);
+    });
   } catch (error) {
     if (signal.aborted) return;
     get('explorer').removeAttribute('aria-busy');
@@ -1175,6 +1575,8 @@ function exportData() {
 }
 
 function stopAnimation() {
+  recording?.abort('superseded');
+  stopRace();
   window.clearInterval(yearTimer);
   yearTimer = undefined;
   const toggle = get<HTMLButtonElement>('animate-year');
@@ -1189,6 +1591,7 @@ function toggleAnimation() {
     return;
   }
   if (availableYears(state.item).length < 2) return;
+  stopRace();
   const toggle = get<HTMLButtonElement>('animate-year');
   toggle.setAttribute('aria-pressed', 'true');
   toggle.setAttribute('aria-label', t.pauseAnimation);
@@ -1209,6 +1612,8 @@ function wireUp() {
   wireUpDone = true;
   get('animate-year').addEventListener('click', toggleAnimation);
   document.addEventListener('visibilitychange', () => {
+    // A hidden tab slows its timers, which would distort a real-time recording.
+    recording?.abort('hidden');
     if (document.hidden) stopAnimation();
   });
   get('regions').addEventListener('toggle', () => {
@@ -1269,8 +1674,53 @@ function wireUp() {
     .querySelectorAll<HTMLButtonElement>('[data-pan]')
     .forEach(button => button.addEventListener('click', () => setView(panBy(mapView, ...pans[button.dataset.pan!]))));
   attachNavigation(map, {get: () => mapView, set: setView});
+  // Labels keep a readable size when the map is resized, for example on rotating a phone.
+  new ResizeObserver(() => applyView(map, mapView)).observe(map);
+  get('map-labels').addEventListener('click', () => {
+    showLabels = !showLabels;
+    get('map-labels').setAttribute('aria-pressed', String(showLabels));
+    updateMap();
+  });
   get('csv').addEventListener('click', exportData);
   get('map-svg').addEventListener('click', exportMap);
+  const video = get<HTMLButtonElement>('map-video');
+  const chartVideo = get<HTMLButtonElement>('top-video');
+  if (videoType) {
+    video.addEventListener('click', () => void recordMap());
+    chartVideo.addEventListener('click', () => void recordTop());
+  } else {
+    video.disabled = chartVideo.disabled = true;
+    video.title = chartVideo.title = t.recordingUnsupported;
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-top]').forEach(button =>
+    button.addEventListener('click', () => {
+      stopRace();
+      topMode = button.dataset.top === 'race' ? 'race' : 'columns';
+      raceYear = state.year;
+      drawTopFive(false);
+    }),
+  );
+  get('race-play').addEventListener('click', toggleRace);
+  get('race-year').addEventListener('input', () => {
+    stopRace();
+    raceYear = Number(get<HTMLInputElement>('race-year').value);
+    drawRaceYear(true);
+  });
+  get('top-svg').addEventListener('click', exportTopSvg);
+  get('top-csv').addEventListener('click', exportTopCsv);
+  columnsTooltip(topChart(), get('top-tip'), year => {
+    const data = topFive;
+    if (!data) return [];
+    const rows = data.entities.map(entity => {
+      const row = el('span', undefined, 'tip-row');
+      const key = el('i');
+      key.style.backgroundColor = entity.colour;
+      const value = data.series.get(entity.code)?.get(year)?.value;
+      row.append(key, el('b', format(value)), el('span', entity.name));
+      return row;
+    });
+    return [el('strong', String(year)), ...rows, el('small', unit())];
+  });
   get('brief').addEventListener('click', () => {
     if (loaded !== state) return;
     const {identified, nationalTotal} = tradeData();

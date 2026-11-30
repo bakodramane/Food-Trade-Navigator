@@ -19,3 +19,5 @@ The area code crosswalk is derived from the UN Statistics Division M49 English c
 ## Software
 
 Runtime projection and paths use D3 Geo (ISC) and its dependencies. The lockfile records the exact software versions. Upstream packages contain their own licence texts. [D3 Geo](https://github.com/d3/d3-geo)
+
+The optional Streamlit dashboard (`streamlit_app/`) uses Streamlit (Apache 2.0) and pandas (BSD 3-Clause), pinned in `streamlit_app/requirements.txt`. Streamlit ships Vega-Lite, Altair (BSD 3-Clause) and Apache ECharts (Apache 2.0), which draw its charts. [Streamlit](https://github.com/streamlit/streamlit) · [pandas](https://github.com/pandas-dev/pandas)

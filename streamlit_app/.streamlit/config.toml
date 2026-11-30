@@ -1,0 +1,16 @@
+# Script-level configuration for streamlit_app/app.py (applies whatever the working directory).
+
+[browser]
+# No usage statistics are sent to Streamlit.
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#205a40"
+linkColor = "#205a40"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f5ef"
+textColor = "#1d3228"
+borderColor = "#dfe5da"
+# The validated categorical palette of the web explorer (src/charts.ts), in its fixed order.
+chartCategoricalColors = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]

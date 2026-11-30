@@ -180,9 +180,14 @@ export function csvCell(value: string | number | null): string {
   return '"' + protectedText.replaceAll('"', '""') + '"';
 }
 
-export function download(filename: string, content: string, type: string) {
-  const url = URL.createObjectURL(new Blob([content], {type}));
+export function downloadBlob(filename: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
   const link = Object.assign(document.createElement('a'), {href: url, download: filename});
   link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+  // Large files such as videos can take a moment to start downloading.
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export function download(filename: string, content: string, type: string) {
+  downloadBlob(filename, new Blob([content], {type}));
 }
