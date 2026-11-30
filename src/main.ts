@@ -1,11 +1,12 @@
 import './style.css';
 import branding from '../config/branding.json';
-import {csvCell, DataError, download, foodValid, manifestValid, partnersValid, read, regionsValid, totalsValid} from './data';
+import {csvCell, DataError, download, downloadBlob, foodValid, manifestValid, partnersValid, read, regionsValid, totalsValid} from './data';
 import type {Key, Manifest, Partner, Total} from './data';
 import {defaultLocale, locales, localisedBranding, resolveLocale} from './i18n';
 import type {Locale} from './i18n';
 import {balance, concentration, exposure, foodRatios, growth, mirrorDiscrepancy, seriesGrowth, share, unitValue} from './metrics';
 import {applyView, colours, diverging, drawMap, exportSvg, loadWorld, negativeColour, svg} from './map';
+import {recordingType, recordSvgFrames, videoExtension} from './recorder';
 import {matchChoice} from './text';
 import {attachNavigation, initialView, panBy, zoomAt} from './viewport';
 import type {View} from './viewport';
@@ -78,7 +79,7 @@ root.innerHTML = h`
           </div>
           <div id="map-error" hidden>${t.mapUnavailable} <button id="retry-map" type="button">${t.retryMap}</button></div>
         </div>
-        <div class="map-footer"><div id="legend"></div><div class="map-links"><span class="map-hint">${t.mapHint}</span><button type="button" id="map-labels" aria-pressed="true">${t.mapLabels}</button><button type="button" id="map-svg">${t.downloadMap}</button><a href="https://www.naturalearthdata.com/">${t.boundariesLink}</a></div></div>
+        <div class="map-footer"><div id="legend"></div><div class="map-links"><span class="map-hint">${t.mapHint}</span><button type="button" id="map-labels" aria-pressed="true">${t.mapLabels}</button><button type="button" id="map-svg">${t.downloadMap}</button><button type="button" id="map-video" title="${t.recordVideoTitle}">${t.recordVideo}</button><a href="https://www.naturalearthdata.com/">${t.boundariesLink}</a></div></div>
       </section>
 
       <aside class="card profile" aria-labelledby="profile-country">
@@ -204,6 +205,9 @@ let loaded: State | undefined;
 let legendSummary = '';
 /** Country names beside the dots and values beside the arrows; an interface preference, not part of the shared view. */
 let showLabels = true;
+/** Video type the browser can record, or null; and the recording in progress, if any. */
+const videoType = recordingType();
+let recording: AbortController | undefined;
 const hhiFormat = new Intl.NumberFormat(t.locale, {minimumFractionDigits: 3, maximumFractionDigits: 3});
 /** Move or zoom the map in place; a full redraw is only needed when the data or filters change. */
 function setView(view: View) {
@@ -512,8 +516,8 @@ function missingKey() {
   return key;
 }
 
-function exportMap() {
-  if (!world || loaded !== state) return;
+/** The map as a standalone SVG with title, caption, legend and provenance; `stamp` marks a video frame's year. */
+function mapSvg(stamp?: string) {
   const vintage = `TM ${manifest.sources.TM.release.slice(0, 10)}, TCL ${manifest.sources.TCL.release.slice(0, 10)}`;
   const notes = [
     t.exportLegend(legendSummary),
@@ -523,11 +527,79 @@ function exportMap() {
   ];
   if (manifest.fixture) notes.unshift(t.syntheticExport);
   const title = `${get('map-heading').textContent} · ${label(state.country)}`;
-  download(
-    `faostat-map-${state.item}-${state.country}-${state.year}-${state.view}.svg`,
-    exportSvg(map, title, get('map-caption').textContent ?? '', notes),
-    'image/svg+xml;charset=utf-8',
-  );
+  return exportSvg(map, title, get('map-caption').textContent ?? '', notes, {stamp});
+}
+
+function exportMap() {
+  if (!world || loaded !== state) return;
+  download(`faostat-map-${state.item}-${state.country}-${state.year}-${state.view}.svg`, mapSvg(), 'image/svg+xml;charset=utf-8');
+}
+
+/** Lock the filters, view and label controls while frames are captured, so every frame shows the same view. */
+function setRecordingControls(active: boolean) {
+  const button = get<HTMLButtonElement>('map-video');
+  button.textContent = active ? t.stopRecording : t.recordVideo;
+  for (const node of [
+    document.querySelector<HTMLElement>('form.filters'),
+    document.querySelector<HTMLElement>('.map-header .segments'),
+    get('map-labels'),
+  ])
+    if (node) node.inert = active;
+}
+
+async function showState(next: State) {
+  state = next;
+  history.replaceState(null, '', query(state));
+  await render();
+}
+
+/**
+ * Record the current view year by year as a video. Frames are prepared first by stepping through
+ * the years (as the animation does), then the user's view is restored while the video is encoded
+ * in real time. Stopping, changing the view or hiding the tab cancels and discards the recording.
+ */
+async function recordMap() {
+  if (recording) {
+    recording.abort('stopped');
+    return;
+  }
+  if (!videoType || !world || loaded !== state) return;
+  stopAnimation();
+  const controller = new AbortController();
+  recording = controller;
+  const {signal} = controller;
+  const original = state;
+  const years = availableYears(state.item).slice().reverse();
+  setRecordingControls(true);
+  let restored = false;
+  try {
+    const frames: string[] = [];
+    for (const [index, year] of years.entries()) {
+      text('status', t.preparingFrames(year, index + 1, years.length));
+      await showState({...original, year, partner: ''});
+      if (signal.aborted) throw signal.reason;
+      if (loaded !== state) throw new Error('Frame not rendered');
+      frames.push(mapSvg(String(year)));
+    }
+    await showState(original);
+    restored = true;
+    const blob = await recordSvgFrames(frames, {
+      type: videoType,
+      signal,
+      onFrame: index => text('status', t.recordingFrame(years[index], index + 1, years.length)),
+    });
+    const filename = `faostat-map-animation-${original.item}-${original.country}-${original.view}-${years[0]}-${years.at(-1)}.${videoExtension(videoType)}`;
+    downloadBlob(filename, blob);
+    text('status', t.recordingSaved(filename));
+  } catch {
+    // A change of view supersedes the recording and keeps the new view; otherwise restore the original.
+    const superseded = signal.reason === 'superseded';
+    if (!restored && !superseded) await showState(original);
+    text('status', signal.aborted ? (superseded ? t.recordingCancelled : t.recordingStopped) : t.recordingFailed);
+  } finally {
+    if (recording === controller) recording = undefined;
+    setRecordingControls(false);
+  }
 }
 
 function metric(parent: HTMLElement, name: string, value: string, detail?: string) {
@@ -1183,6 +1255,7 @@ function exportData() {
 }
 
 function stopAnimation() {
+  recording?.abort('superseded');
   window.clearInterval(yearTimer);
   yearTimer = undefined;
   const toggle = get<HTMLButtonElement>('animate-year');
@@ -1217,6 +1290,8 @@ function wireUp() {
   wireUpDone = true;
   get('animate-year').addEventListener('click', toggleAnimation);
   document.addEventListener('visibilitychange', () => {
+    // A hidden tab slows its timers, which would distort a real-time recording.
+    recording?.abort('hidden');
     if (document.hidden) stopAnimation();
   });
   get('regions').addEventListener('toggle', () => {
@@ -1286,6 +1361,12 @@ function wireUp() {
   });
   get('csv').addEventListener('click', exportData);
   get('map-svg').addEventListener('click', exportMap);
+  const video = get<HTMLButtonElement>('map-video');
+  if (videoType) video.addEventListener('click', () => void recordMap());
+  else {
+    video.disabled = true;
+    video.title = t.recordingUnsupported;
+  }
   get('brief').addEventListener('click', () => {
     if (loaded !== state) return;
     const {identified, nationalTotal} = tradeData();

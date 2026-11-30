@@ -105,6 +105,34 @@ test('flows map names the countries beside the dots and values the arrows', asyn
   expect(violations).toEqual([]);
 });
 
+test('the year-by-year view records as a video and restores the selected year', async ({page}) => {
+  test.setTimeout(60_000);
+  const violations = await open(page, '?year=2023');
+  const record = page.locator('#map-video');
+  await expect(record).toBeEnabled();
+  // Stopping discards the recording and keeps the selected view.
+  await record.click();
+  await expect(record).toHaveText('Stop recording');
+  await expect(page.locator('form.filters')).toHaveJSProperty('inert', true);
+  await record.click();
+  await expect(page.getByRole('status')).toContainText('nothing was saved');
+  await expect(record).toHaveText('Record video');
+  await expect(page.locator('#profile-item')).toContainText('2023');
+  // A full recording downloads one video covering every year, then restores the view.
+  const downloading = page.waitForEvent('download', {timeout: 45_000});
+  await record.click();
+  await expect(page.getByRole('status')).toContainText('Recording video: 2021 (1 of 4)');
+  await expect(page.locator('#profile-item')).toContainText('2023');
+  const video = await downloading;
+  expect(video.suggestedFilename()).toMatch(/^faostat-map-animation-15-59-flows-2021-2024\.(mp4|webm)$/);
+  const bytes = await readFile(await video.path());
+  expect(bytes.length).toBeGreaterThan(1000);
+  await expect(page.getByRole('status')).toContainText('Video saved as faostat-map-animation-15-59-flows-2021-2024');
+  await expect(page.locator('form.filters')).toHaveJSProperty('inert', false);
+  await expect(page).toHaveURL(/year=2023/);
+  expect(violations).toEqual([]);
+});
+
 test('partial coverage withholds concentration and the mobile view passes axe', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await open(page, '?country=68&item=15&year=2024&flow=i&measure=v');

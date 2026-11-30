@@ -101,8 +101,8 @@ Update this table with each milestone commit (short SHA, date, validation).
 | Milestone | Status | Commit | Validation |
 | --- | --- | --- | --- |
 | 0. Plan hand-off | Done | this commit | n/a |
-| 1. Map labels | Done | the commit adding `src/labels.ts` | `npm test` 31/31; lint, tsc; fixture Chromium 9/9; real-data Chromium 10/10; visual check on real data |
-| 2. Video recording | Not started | | |
+| 1. Map labels | Done | `9baece6` | `npm test` 31/31; lint, tsc; fixture Chromium 9/9; real-data Chromium 10/10; visual check on real data |
+| 2. Video recording | Done | the commit adding `src/recorder.ts` | `npm test` 34/34; fixture Chromium 10/10 (WebM or MP4 download, stop and restore); real-data Chromium 10/10; real-data MP4 checked: 15 years, 23.6 s, 1800 x 1164, frames inspected |
 | 3. Top-5 card | Not started | | |
 | 4. Streamlit app | Not started | | |
 | 5. Docs and PR | Not started | | |

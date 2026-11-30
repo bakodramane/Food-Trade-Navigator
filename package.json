@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test tests/metrics.test.ts tests/viewport.test.ts tests/i18n.test.ts tests/labels.test.ts",
+    "test": "node --experimental-strip-types --test tests/metrics.test.ts tests/viewport.test.ts tests/i18n.test.ts tests/labels.test.ts tests/recorder.test.ts",
     "test:e2e": "playwright test",
     "build:fixture": "python -m pipeline.fixture --browser --output fixture-data && tsc --noEmit && vite build --outDir dist-fixture --emptyOutDir && node scripts/fixture-site.mjs fixture-data dist-fixture",
     "test:fixture": "playwright test --config playwright.fixture.config.ts",

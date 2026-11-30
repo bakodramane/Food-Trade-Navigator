@@ -292,13 +292,21 @@ const exportStyles = `.graticule{stroke:#dae6dc;stroke-width:.65;fill:none}
 text{font-family:system-ui,sans-serif;fill:#1d3228}.subtitle,.source{fill:#53655b}
 .map-label text{font-family:${labelFont};paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round;stroke-opacity:.92}
 .map-label.name text{fill:#1d3228}.map-label.origin text{fill:#184a33}
-.map-label.value text{fill:#1f5c40;font-variant-numeric:tabular-nums}.map-label.selected text{fill:#8f3f1b}`;
+.map-label.value text{fill:#1f5c40;font-variant-numeric:tabular-nums}.map-label.selected text{fill:#8f3f1b}
+.stamp{font-family:${labelFont};fill:#184a33;fill-opacity:.85;paint-order:stroke;stroke:#fff;stroke-width:6px;stroke-linejoin:round;font-variant-numeric:tabular-nums}`;
+
+type ExportOptions = {
+  /** Large text drawn in the lower-left corner, such as the year of a video frame. */
+  stamp?: string;
+  /** Stylesheet for the exported content; defaults to the map styles. */
+  styles?: string;
+};
 
 /**
- * Serialise the rendered map as a standalone SVG with a title, legend description,
- * source and vintage, so a downloaded image cannot be separated from its provenance.
+ * Serialise the rendered map (or another SVG chart) as a standalone SVG with a title, legend
+ * description, source and vintage, so a downloaded image cannot be separated from its provenance.
  */
-export function exportSvg(root: SVGSVGElement, title: string, subtitle: string, notes: string[]) {
+export function exportSvg(root: SVGSVGElement, title: string, subtitle: string, notes: string[], options: ExportOptions = {}) {
   const [x, y, width, height] = (root.getAttribute('viewBox') ?? '0 25 900 445').split(' ').map(Number);
   const top = 48;
   const lineHeight = 15;
@@ -307,7 +315,7 @@ export function exportSvg(root: SVGSVGElement, title: string, subtitle: string, 
   const bottom = 14 + lines.length * lineHeight;
   const output = svg('svg', {viewBox: `${x} ${y - top} ${width} ${height + top + bottom}`, width, height: height + top + bottom});
   const style = svg('style');
-  style.textContent = exportStyles;
+  style.textContent = `${exportStyles}\n${options.styles ?? ''}`;
   const heading = svg('text', {x: x + 12, y: y - top + 22, 'font-size': 16, 'font-weight': 700});
   heading.textContent = title;
   const detail = svg('text', {x: x + 12, y: y - top + 40, 'font-size': 11, class: 'subtitle'});
@@ -318,6 +326,11 @@ export function exportSvg(root: SVGSVGElement, title: string, subtitle: string, 
   if (labels) layoutLabels(root, labels.view, 1, false);
   for (const child of root.children) output.append(child.cloneNode(true));
   if (labels) layoutLabels(root, labels.view);
+  if (options.stamp) {
+    const stamp = svg('text', {x: x + 16, y: y + height - 16, 'font-size': 46, 'font-weight': 700, class: 'stamp'});
+    stamp.textContent = options.stamp;
+    output.append(stamp);
+  }
   output.querySelectorAll('title').forEach(node => node.remove());
   lines.forEach((note, index) => {
     const line = svg('text', {x: x + 12, y: y + height + 14 + index * lineHeight, 'font-size': 10, class: 'source'});
