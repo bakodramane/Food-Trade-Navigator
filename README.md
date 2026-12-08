@@ -2,6 +2,18 @@
 
 An independent, open-source explorer for official FAOSTAT agricultural trade. Follow a reporting country's suppliers and destinations, inspect national totals and historical trends, and export the observations behind each view. The pilot covers 11 commodities, 2010–2024, where FAOSTAT published observations. It is intended for analysts, researchers and public exploration.
 
+**[Explore the live navigator](https://bakodramane.github.io/Food-Trade-Navigator/)** · [Developer portfolio](https://bakodramane.github.io/) · [Methodology](docs/methodology.md)
+
+Developed by Dramane Bako as an independent open-source statistical dissemination project, the navigator demonstrates how agricultural trade statistics can support transparent exploration of bilateral trade patterns, supplier concentration and historical changes. It is not an official FAO product or a forecasting tool.
+
+## What you can explore
+
+- Bilateral import and export flows by reporter, partner, commodity and year, alongside national totals and rankings.
+- Historical trends, year-on-year change, mirror declarations, and selected food-balance indicators with explicit product definitions.
+- Supplier concentration and clearly labelled illustrative supplier-loss scenarios, not predictions.
+- Shareable views, CSV and provenance exports, charts and animated trade visualisations.
+- An English/French interface and an optional Streamlit dashboard for self-hosted exploration.
+
 ## Run locally
 
 Use Git, Python 3.12 and Node.js 24. Python uses the standard library. The same commands run in a Linux shell or PowerShell with the corresponding Python executable. Allow roughly 1 GB of working disk space for the official archives and build.
